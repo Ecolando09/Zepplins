@@ -22,6 +22,10 @@ body {
   position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
   text-align: center; pointer-events: none; max-width: 92vw;
 }
+/* Close in, the title steps back so the map can be read under it. */
+.cartouche { transition: opacity 0.6s; }
+body.close .cartouche { opacity: 0.18; }
+body.close .cartouche .note { opacity: 0; }
 .cartouche h1 {
   margin: 0; font-weight: 700; font-size: clamp(30px, 6vw, 56px);
   letter-spacing: 0.32em; text-transform: uppercase; padding-left: 0.32em;

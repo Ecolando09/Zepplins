@@ -799,7 +799,7 @@ function paper(ctx, { proj, level, style: S, tileOrigin = [0, 0], seedKey = 0 },
     const a = Math.max(0, (f - 0.55) / 0.45) ** 1.5;
     const o = (j * (n + 1) + i) * 4;
     img.data[o] = r0; img.data[o + 1] = g0; img.data[o + 2] = b0;
-    img.data[o + 3] = Math.round(255 * Math.min(1, a * 2.2) * S.foxing);
+    img.data[o + 3] = Math.round(255 * Math.min(1, a * 2.2) * S.foxing * (level <= 1 ? 0.55 : 1)); // gentler on the whole-globe tiles
   }
   g.putImageData(img, 0, 0);
   ctx.save();

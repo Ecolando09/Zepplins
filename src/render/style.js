@@ -7,12 +7,12 @@
 // miles and grow as the globe is zoomed. `w` is the average letter width in ems, `track`
 // the extra letter spacing in ems; together they estimate how long a label is.
 export const LABEL = {
-  capital: { px: 12.5, font: 'sc', w: 0.66, track: 0.06 },
-  city: { px: 11.5, font: 'roman', w: 0.5, track: 0.01 },
-  town: { px: 10, font: 'roman', w: 0.5, track: 0.01 },
-  peak: { px: 9, font: 'italic', w: 0.5, track: 0 },
-  river: { px: 10.5, font: 'italic', w: 0.46, track: 0.06 },
-  route: { px: 9, font: 'italic', w: 0.5, track: 0.02 },
+  capital: { px: 14.5, font: 'sc', w: 0.66, track: 0.06 },
+  city: { px: 13.5, font: 'roman', w: 0.5, track: 0.01 },
+  town: { px: 12, font: 'roman', w: 0.5, track: 0.01 },
+  peak: { px: 10.5, font: 'italic', w: 0.5, track: 0 },
+  river: { px: 12.5, font: 'italic', w: 0.46, track: 0.06 },
+  route: { px: 10.5, font: 'italic', w: 0.5, track: 0.02 },
   nation: { font: 'caps', w: 0.68, track: 0.45 },
   ocean: { font: 'italic', w: 0.48, track: 0.45 },
   sea: { font: 'italic', w: 0.48, track: 0.3 },
@@ -121,4 +121,4 @@ export const STYLES = {
   },
 };
 
-export const DEFAULT_STYLE = 'A';
+export const DEFAULT_STYLE = 'B'; // the owner chose B, Antique (2026-12-04)

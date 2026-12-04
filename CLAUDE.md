@@ -46,7 +46,11 @@ The world: `tools/worldgen/` (layout.mjs is the hand-made design: continents, ra
 nations). Its output in `public/world/` is checked in; after changing the generator, run
 `npm run world`, check the sheets, and commit both. Bump `WORLD_VERSION` in layout.mjs when the
 world changes after release (it names the packs folder, so browsers fetch the new one).
-The look: `src/render/style.js` (variants A, B, C) and `src/render/painter.js`.
+The look: `src/render/style.js` (variants A, B, C; the owner chose **B, Antique**, the default) and `src/render/painter.js`.
+The globe (milestone 2): `src/render/globe.js` picks tiles by how big they show on screen, `tiles.js`
+keeps painted tiles (worker pool, memory limit), `tileWorker.js` paints them. Keys: arrows, Page Up/Down,
+Tab (Chart/Follow), Q/E, Home. `?fps` shows frame rate and tile memory; `?noworkers` paints on the page.
+`tools/tests/globe.mjs` checks load time, gaps, sharpness at the closest zoom, input and memory.
 Review sheets in the browser: `?sheet=index`, `?sheet=world`, `?sheet=home&style=B`, etc.
 Milestone 1 review pictures for the owner are in `docs/review/m1/`.
 
