@@ -3,6 +3,8 @@ import './style.css';
 import { createGlobe } from './render/globe.js';
 
 const canvas = document.getElementById('globe');
+// ?sheet=... shows a review sheet of the atlas instead of the game (see sheet.js).
+const reviewSheet = new URLSearchParams(location.search).has('sheet');
 
 async function start() {
   // The texture is lettered with the atlas font, so wait for it before painting.
@@ -81,4 +83,5 @@ function attachInput(el, globe) {
   el.addEventListener('dblclick', () => globe.zoom(0.6));
 }
 
-start();
+if (reviewSheet) import('./sheet.js');
+else start();

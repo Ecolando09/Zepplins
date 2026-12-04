@@ -1,0 +1,59 @@
+{
+ "version": 1,
+ "seed": "zepplins-1908",
+ "made": "2026-12-04",
+ "packs": "packs-1",
+ "maxLevel": 5,
+ "basePack": "base.json",
+ "lining": {
+  "far": [
+   12,
+   28,
+   50
+  ],
+  "near": [
+   4,
+   9,
+   16,
+   26
+  ]
+ },
+ "heights": {
+  "file": "heights.png",
+  "width": 2048,
+  "height": 1024,
+  "scaleFt": 50
+ },
+ "regions": [
+  {
+   "id": 0,
+   "key": "charted",
+   "known": true
+  },
+  {
+   "id": 1,
+   "key": "desert",
+   "known": false
+  },
+  {
+   "id": 2,
+   "key": "jungle",
+   "known": false
+  },
+  {
+   "id": 3,
+   "key": "far-south",
+   "known": false
+  },
+  {
+   "id": 4,
+   "key": "far-north",
+   "known": false
+  },
+  {
+   "id": 5,
+   "key": "west-coast",
+   "known": false
+  }
+ ]
+}

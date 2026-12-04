@@ -5,5 +5,5 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   base: './',
   build: { outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 1000 },
-  test: { include: ['src/**/*.test.js', 'deploy/**/*.test.js'] },
+  test: { include: ['src/**/*.test.js', 'deploy/**/*.test.js', 'tools/**/*.test.mjs'] },
 });

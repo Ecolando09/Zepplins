@@ -37,8 +37,18 @@ npm run dev            # local dev server
 npm test               # logic tests (vitest): src/sim and deploy/site-block
 npm run build          # build the website into dist/
 npm run test:e2e       # browser tests (Playwright, already installed in cloud sessions); needs a build first
-npm run test:all       # all of the above in order
+npm run test:all       # all of the above in order (includes the review sheets)
+npm run world          # remake the world into public/world/ (about 50 s; same seed gives the same files)
+npm run sheets         # save the review sheets as pictures in tools/tests/out/sheets/ (needs a build)
 ```
+
+The world: `tools/worldgen/` (layout.mjs is the hand-made design: continents, ranges, regions,
+nations). Its output in `public/world/` is checked in; after changing the generator, run
+`npm run world`, check the sheets, and commit both. Bump `WORLD_VERSION` in layout.mjs when the
+world changes after release (it names the packs folder, so browsers fetch the new one).
+The look: `src/render/style.js` (variants A, B, C) and `src/render/painter.js`.
+Review sheets in the browser: `?sheet=index`, `?sheet=world`, `?sheet=home&style=B`, etc.
+Milestone 1 review pictures for the owner are in `docs/review/m1/`.
 
 Browser tests save screenshots in `tools/tests/out/` (not committed). Open and check them.
 `?debug` on the page puts the game on `window.__game`.
