@@ -45,6 +45,10 @@ export function createTools({ globe, plot, overlay, places = [], onChange = () =
       snap = { p, name: '' };
       return p;
     }
+    if (hit?.kind === 'ship' && hit.at) {
+      snap = { p: hit.at, name: 'The ship' };
+      return hit.at;
+    }
     if (hit?.kind === 'mark') {
       const m = plot.mark(hit.id);
       if (m?.kind === 'pin') { snap = { p: m.at, name: m.note || '' }; return m.at; }

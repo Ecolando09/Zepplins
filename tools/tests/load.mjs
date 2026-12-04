@@ -28,7 +28,8 @@ try {
 
     const title = await page.title();
     if (title !== 'Zepplins') failures.push(`${name}: title is "${title}"`);
-    // The globe covers the middle of the screen: the centre pixel is paper/sea, not the dark study.
+    // The globe covers the middle of the screen: most of five points round the centre are paper or
+    // sea, not the dark study (one may land on ink: the home port is drawn in the middle).
     const centre = await page.evaluate(() => {
       const c = document.getElementById('globe');
       const g = document.createElement('canvas');
@@ -36,9 +37,12 @@ try {
       const x = g.getContext('2d');
       window.__game.globe.render();
       x.drawImage(c, 0, 0);
-      return [...x.getImageData(c.width / 2, c.height / 2, 1, 1).data];
+      const w = c.width / 2;
+      const h = c.height / 2;
+      return [[0, 0], [-40, -30], [40, -30], [-40, 30], [40, 30]].map(([dx, dy]) => [...x.getImageData(w + dx, h + dy, 1, 1).data]);
     });
-    if (!(centre[0] > 140 && centre[1] > 140 && centre[2] > 110)) failures.push(`${name}: centre of screen is not the globe (${centre})`);
+    const light = centre.filter((p) => p[0] > 140 && p[1] > 140 && p[2] > 110).length;
+    if (light < 4) failures.push(`${name}: the middle of the screen is not the globe (${centre.map((p) => p.slice(0, 3).join(',')).join(' / ')})`);
 
     if (name === 'desktop') {
       const before = await page.evaluate(() => ({ ...window.__game.globe.view }));

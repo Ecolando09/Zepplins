@@ -58,6 +58,14 @@ Plotting (milestone 3): `src/sim/plot.js` (course and marks, undo/redo, saved in
 Keys: W pencil, R ruler (again: rhumb), C compass, P protractor, M pin, E rubber, Space hand,
 Ctrl+Z / Ctrl+Y, Escape; comma and full stop turn the Follow view. Ship numbers: `src/sim/data/ships.js`.
 `tools/tests/tools.mjs` plots with mouse, touch (CDP touch events) and a pretend PSG1 pad.
+The first voyage (milestone 4): `src/sim/clock.js` (game time from 14 April 1908, compression 1-4096×),
+`wind.js` (prevailing belts), `airship.js` (speed, fuel burn), `autopilot.js` (crab into the wind),
+`game.js` (port/flying, cast off, waypoints, mooring, give up, rail home, the forecast `predict()`, save
+in localStorage `zepplins.game`). `src/ui/bridge.js` is the helm, log strip, officers' slate and the
+arrival log page. Keys: 0-4 telegraph, + / - clock, Backspace 1×, Enter cast off/moor, F follow/hold,
+A/D turn, G find ship, V winds. Pad: D-pad ▲▼ telegraph, L/R clock, START cast off/moor, X heading mode.
+`tools/tests/voyage.mjs` flies Skaldby to Skausyuld with mouse, touch and pad and checks time and fuel
+against the slate's forecast (within 3%). `?debug` adds `__game.step(seconds)` to run the clock.
 Review sheets in the browser: `?sheet=index`, `?sheet=world`, `?sheet=home&style=B`, etc.
 Milestone 1 review pictures for the owner are in `docs/review/m1/`.
 

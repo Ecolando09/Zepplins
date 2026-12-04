@@ -280,17 +280,170 @@ export function createOverlay(canvas, globe) {
     if (state.snapName) letter(state.snapName, s.x, s.y + 24, { size: 14, colour: 'rgba(120, 40, 24, 0.95)' });
   }
 
+  // ---------------------------------------------------------------- the voyage
+  const RED_INK = 'rgba(166, 32, 22, 0.92)';
+  const ENGRAVED = 'rgba(64, 42, 26, 0.85)';
+  const WIND_INK = 'rgba(38, 66, 92, 0.72)';
+
+  /** The flown track in red ink, up to the ship. */
+  function drawTrack(track, ship) {
+    const pts = track.map(([lat, lon]) => ({ lat, lon }));
+    if (ship) pts.push({ lat: ship.lat, lon: ship.lon });
+    // long jumps (after a turn) are drawn along the great circle
+    const dense = [];
+    for (let i = 0; i < pts.length; i++) {
+      if (i && distance(pts[i - 1], pts[i]) > step() * 2) dense.push(...greatCirclePoints(pts[i - 1], pts[i], step()).slice(1));
+      else dense.push(pts[i]);
+    }
+    stroke(screenLines(dense), { colour: RED_INK, width: 2.2 });
+  }
+
+  /** A route already flown, engraved as a dotted airship line with its distance. */
+  function drawEngraved(e) {
+    const pts = e.pts.map(([lat, lon]) => ({ lat, lon }));
+    const dense = [];
+    for (let i = 0; i < pts.length; i++) {
+      if (i) dense.push(...greatCirclePoints(pts[i - 1], pts[i], step()).slice(1));
+      else dense.push(pts[i]);
+    }
+    stroke(screenLines(dense), { colour: ENGRAVED, width: 1.7, dash: [0.5, 5] });
+    const mid = pts[Math.floor(pts.length / 2)];
+    const nxt = pts[Math.min(pts.length - 1, Math.floor(pts.length / 2) + 1)];
+    if (mid && nxt && distance(mid, nxt) > 0.1) labelAlong(`${e.nm.toLocaleString('en-GB')} nm`, mid, nxt, { colour: ENGRAVED, size: 13, minPx: 50 });
+  }
+
+  /** A ring at the mast the ship is coming in to: inside it, with the engines at Slow, it can moor. */
+  function drawMooringRing(m) {
+    const ring = screenLines(circlePoints(m, m.radius, 64));
+    stroke(ring, { colour: 'rgba(166, 32, 22, 0.55)', width: 1.2, dash: [4, 4] });
+  }
+
+  /** Prevailing winds, engraved as small arrows on the seas (plan section 5). */
+  function drawWindArrows(world) {
+    const nm = globe.nmAcross();
+    const want = nm / 60 / 9; // about nine arrows across the screen
+    const stepDeg = [20, 15, 10, 5, 2.5, 1, 0.5].find((d) => d <= want * 1.4) || 0.5;
+    const span = Math.min(90, (nm / 60) * 1.1);
+    const c = globe.view;
+    const lat0 = Math.max(-80, Math.floor((c.lat - span) / stepDeg) * stepDeg);
+    const lat1 = Math.min(80, c.lat + span);
+    ctx.save();
+    ctx.strokeStyle = WIND_INK;
+    ctx.fillStyle = WIND_INK;
+    ctx.lineWidth = 1.1;
+    ctx.lineCap = 'round';
+    for (let lat = lat0; lat <= lat1; lat += stepDeg) {
+      const cl = Math.cos((lat * Math.PI) / 180);
+      const lonStep = stepDeg * Math.max(1, Math.round(1 / Math.max(0.15, cl)));
+      const lonSpan = Math.min(180, span / Math.max(0.15, cl));
+      const lonA = Math.floor((c.lon - lonSpan) / lonStep) * lonStep;
+      for (let lon = lonA; lon <= c.lon + lonSpan; lon += lonStep) {
+        const p = { lat, lon: ((lon + 540) % 360) - 180 };
+        const sp = globe.project(p);
+        if (!sp.front || sp.x < -20 || sp.y < -20 || sp.x > w + 20 || sp.y > h + 20) continue;
+        if (world.isSea && !world.isSea(p.lat, p.lon)) continue;
+        const wv = world.windAt(p.lat, p.lon);
+        const kn = Math.hypot(wv.u, wv.v);
+        if (kn < 3) { ctx.beginPath(); ctx.arc(sp.x, sp.y, 1.6, 0, Math.PI * 2); ctx.stroke(); continue; } // calm: a small ring
+        const to = (Math.atan2(wv.u, wv.v) * 180) / Math.PI;
+        const q = globe.project(destination(p, to, nm / 200));
+        const ang = Math.atan2(q.y - sp.y, q.x - sp.x);
+        const len = 9 + Math.min(22, kn * 0.6);
+        const x0 = sp.x - (Math.cos(ang) * len) / 2;
+        const y0 = sp.y - (Math.sin(ang) * len) / 2;
+        const x1 = sp.x + (Math.cos(ang) * len) / 2;
+        const y1 = sp.y + (Math.sin(ang) * len) / 2;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x1 - Math.cos(ang - 0.4) * 5, y1 - Math.sin(ang - 0.4) * 5);
+        ctx.lineTo(x1 - Math.cos(ang + 0.4) * 5, y1 - Math.sin(ang + 0.4) * 5);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  /** The airship: a small silver model with fins and a gondola, with a soft shadow on the map. */
+  function drawShip(ship) {
+    const s = globe.project(ship);
+    if (!s.front) return;
+    const q = globe.project(destination(ship, ship.heading, globe.nmAcross() / 100));
+    const ang = Math.atan2(q.y - s.y, q.x - s.x);
+    const L = globe.nmAcross() > 4000 ? 22 : 34; // length on screen
+    const R = L * 0.16;
+    hits.push({ kind: 'ship', point: [s.x, s.y], at: { lat: ship.lat, lon: ship.lon } });
+    ctx.save();
+    // shadow, as if the lamp were up and to the left
+    ctx.translate(s.x + L * 0.22, s.y + L * 0.3);
+    ctx.rotate(ang);
+    ctx.fillStyle = 'rgba(30, 20, 10, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, L / 2, R * 1.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate(ang);
+    // fins at the tail
+    ctx.fillStyle = '#8d8a80';
+    ctx.strokeStyle = 'rgba(40, 34, 28, 0.9)';
+    ctx.lineWidth = 0.8;
+    for (const sgn of [1, -1]) {
+      ctx.beginPath();
+      ctx.moveTo(-L * 0.32, sgn * R * 0.5);
+      ctx.lineTo(-L * 0.5, sgn * R * 1.9);
+      ctx.lineTo(-L * 0.52, sgn * R * 0.3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    // the envelope: silver, lit from above left
+    const g = ctx.createLinearGradient(0, -R, 0, R);
+    g.addColorStop(0, '#f4f2ea');
+    g.addColorStop(0.45, '#c9c6bb');
+    g.addColorStop(1, '#7d7a70');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(L / 2, 0);
+    ctx.bezierCurveTo(L * 0.45, -R * 1.15, -L * 0.3, -R * 1.1, -L / 2, -R * 0.15);
+    ctx.lineTo(-L / 2, R * 0.15);
+    ctx.bezierCurveTo(-L * 0.3, R * 1.1, L * 0.45, R * 1.15, L / 2, 0);
+    ctx.fill();
+    ctx.stroke();
+    // panel seams
+    ctx.strokeStyle = 'rgba(60, 54, 46, 0.35)';
+    for (const x of [-0.2, 0, 0.2]) { ctx.beginPath(); ctx.moveTo(L * x, -R * 0.95); ctx.lineTo(L * x, R * 0.95); ctx.stroke(); }
+    // the gondola (seen from above, a dark slip under the middle)
+    ctx.fillStyle = 'rgba(70, 44, 26, 0.9)';
+    ctx.fillRect(-L * 0.06, -R * 0.28, L * 0.18, R * 0.56);
+    ctx.restore();
+  }
+
   return {
     resize,
     /** Draw everything. state: { hot, ghost, draft, crosshair, snap, snapName, speed: { kn } } */
-    draw(plot, state) {
+    /**
+     * Draw everything. world (optional): { ship, track, engraved, windAt(lat, lon), isSea(lat, lon),
+     * showWind, mast } from the game: the airship, its red track, engraved airship lines and wind arrows.
+     */
+    draw(plot, state, world = null) {
       if (canvas.width !== Math.round(canvas.clientWidth * dpr) || !w) resize();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
       hits = [];
+      if (world?.showWind && world.windAt) drawWindArrows(world);
+      if (world?.engraved) for (const e of world.engraved) drawEngraved(e);
+      if (world?.mast) drawMooringRing(world.mast);
       for (const m of plot.marks) drawMark(m, state);
       drawCourse(plot, state);
       if (state.draft) drawMark(state.draft, state, true);
+      if (world?.track?.length) drawTrack(world.track, world.ship); // red ink over the pencil
+      if (world?.ship) drawShip(world.ship);
       drawSnap(state);
       if (state.crosshair) drawCrosshair(state);
     },

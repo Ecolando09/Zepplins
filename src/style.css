@@ -68,6 +68,8 @@ body.tool-hand #globe.dragging, #globe.dragging { cursor: grabbing; }
 .tool.on .key { color: #3a2410; }
 .tool:disabled { opacity: 0.4; cursor: default; }
 .tool:focus-visible, .chip:focus-visible, .slate-head:focus-visible { outline: 2px solid #f1d79a; outline-offset: 2px; }
+button { -webkit-tap-highlight-color: transparent; }
+.helm button:focus-visible, .slate button:focus-visible, .logpage button:focus-visible { outline: 2px solid #f1d79a; outline-offset: 1px; }
 .tray-options .opt { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; }
 .tray-options .opt[hidden] { display: none; }
 .chip {
@@ -77,21 +79,28 @@ body.tool-hand #globe.dragging, #globe.dragging { cursor: grabbing; }
 }
 .chip.on { background: #c99a45; border-color: #f1d79a; }
 
-/* The navigator's slate: a dark writing slate in a wooden frame, bottom left. */
+/* The officers' reports, the navigator's slate first: a dark writing slate in a wooden frame, bottom right. */
 .slate {
-  position: fixed; left: 12px; bottom: 12px; width: 300px; max-height: calc(100vh - 140px); overflow: auto; z-index: 3;
+  position: fixed; right: 12px; bottom: 12px; width: 320px; max-height: calc(100vh - 140px); overflow: auto; z-index: 3;
   background: #2d3330; color: #e8e6dc; border: 6px solid #6a4a2a; border-radius: 8px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 0 30px rgba(0, 0, 0, 0.45);
   font-family: 'Old Standard TT', Georgia, serif;
 }
-.slate-head {
-  display: flex; justify-content: space-between; width: 100%; min-height: 40px; padding: 6px 12px; cursor: pointer;
-  background: none; border: 0; border-bottom: 1px dashed rgba(232, 230, 220, 0.3); color: inherit;
-  font: italic 16px 'Old Standard TT', Georgia, serif; letter-spacing: 0.04em;
+.slate-top { display: flex; align-items: stretch; border-bottom: 1px dashed rgba(232, 230, 220, 0.3); }
+.tabs { display: flex; flex: 1; }
+.tabs button, .slate-head {
+  min-height: 40px; padding: 6px 10px; cursor: pointer; background: none; border: 0; color: rgba(232, 230, 220, 0.65);
+  font: italic 15px 'Old Standard TT', Georgia, serif;
 }
+.tabs button.on { color: #f4f1e4; text-decoration: underline; text-underline-offset: 5px; }
+.slate-head { color: inherit; padding: 6px 12px; }
 .slate .fold { transition: transform 0.2s; }
 .slate.folded .fold { transform: rotate(-90deg); }
-.slate-sum { padding: 6px 12px; font-size: 15px; }
+.slate-sum { padding: 6px 12px; font-size: 15px; cursor: pointer; }
+.slate .fc { margin-top: 2px; }
+.slate .fc-head { font-style: italic; }
+.slate tr.now td { color: #f6d98e; }
+.slate .chip { margin-top: 8px; min-height: 36px; font-size: 14px; }
 .slate:not(.folded) .slate-sum { display: none; }
 .slate.folded .slate-body { display: none; }
 .slate-body { padding: 4px 12px 10px; font-size: 14px; }
@@ -108,10 +117,10 @@ body.tool-hand #globe.dragging, #globe.dragging { cursor: grabbing; }
 /* A line of help along the bottom, in the words of the controls in use. */
 .hint {
   position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 2; margin: 0;
-  max-width: min(640px, calc(100vw - 660px)); padding: 6px 14px; border-radius: 6px; pointer-events: none;
+  max-width: min(600px, calc(100vw - 720px)); padding: 6px 14px; border-radius: 6px; pointer-events: none;
   background: rgba(28, 20, 13, 0.72); color: #e7dcc0; font: italic 14px 'Old Standard TT', Georgia, serif; text-align: center;
 }
-@media (max-width: 1100px) { .hint { left: auto; right: 12px; transform: none; max-width: calc(100vw - 340px); } }
+@media (max-width: 1100px) { .hint { display: none; } }
 
 .pin-note {
   position: fixed; z-index: 4; width: 220px; padding: 8px 10px; border-radius: 4px;
@@ -125,9 +134,132 @@ body.tool-hand #globe.dragging, #globe.dragging { cursor: grabbing; }
   .tray-tools { grid-template-columns: repeat(2, 44px); gap: 4px; padding: 5px; }
   .tool { width: 44px; height: 44px; }
   .tool .key { display: none; }
-  .slate { width: 250px; left: 8px; bottom: 8px; border-width: 4px; max-height: calc(100vh - 80px); }
-  .hint { font-size: 13px; bottom: 8px; right: 8px; left: auto; transform: none; max-width: calc(100vw - 280px); }
+  .slate { width: 250px; right: 8px; bottom: 8px; border-width: 4px; max-height: calc(100vh - 16px); }
+  .tabs button { padding: 4px 6px; font-size: 14px; }
+  .hint { display: none; }
   body.touch .tool .key, body.pad .tool .key { display: none; }
 }
 body.touch .tool .key, body.pad .tool .key { display: none; }
 /* the PSG1 and other pads: the help line is the guide, so keep it */
+
+/* ---------------------------------------------------------------- the ship (milestone 4) */
+/* The log: a strip of dated paper slips, top left. */
+.logstrip {
+  position: fixed; left: 12px; top: 12px; width: 330px; z-index: 3;
+  background: rgba(244, 236, 214, 0.94); color: #2b2118; border: 1px solid #8a6a36; border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); font-family: 'Old Standard TT', Georgia, serif;
+}
+.logstrip[hidden] { display: none; }
+.log-head {
+  display: flex; justify-content: space-between; width: 100%; min-height: 34px; padding: 4px 10px; cursor: pointer;
+  background: none; border: 0; border-bottom: 1px solid rgba(138, 106, 54, 0.4); font: italic 15px 'Old Standard TT', Georgia, serif; color: inherit;
+}
+.logstrip.folded .log-list li:not(:first-child) { display: none; }
+.log-list { list-style: none; margin: 0; padding: 4px 10px 6px; font-size: 14px; max-height: 40vh; overflow: auto; }
+.log-list li { padding: 3px 0; border-bottom: 1px dotted rgba(138, 106, 54, 0.35); }
+.log-list li:last-child { border-bottom: 0; }
+.log-list li.at { cursor: pointer; }
+.log-list time { font-style: italic; color: #6b5536; margin-right: 4px; }
+.log-list .warn { color: #7a3a10; }
+.log-list .alarm { color: #9b1c10; font-weight: 700; }
+body.flying .cartouche, body:has(.logstrip:not([hidden])) .cartouche { display: none; }
+
+/* The helm: mahogany and brass, bottom left. */
+.helm {
+  position: fixed; left: 12px; bottom: 12px; width: 330px; z-index: 3; padding: 10px 12px 12px;
+  background: linear-gradient(#4a2c1a, #2f1b10); color: #f1e6c8; border: 1px solid #8a6a36; border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 220, 160, 0.15);
+  font-family: 'Old Standard TT', Georgia, serif; display: flex; flex-direction: column; gap: 8px;
+}
+.helm button { font-family: inherit; cursor: pointer; }
+.helm button:disabled { cursor: default; opacity: 0.45; }
+.chrono { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.chrono .when { font-size: 15px; }
+.chrono .time { font-size: 18px; letter-spacing: 0.04em; }
+.tc { display: flex; align-items: center; gap: 3px; }
+.tc button { min-width: 36px; height: 36px; border-radius: 18px; border: 1px solid #b08a3e; background: radial-gradient(#f2e4b8, #c9a45a); color: #2a1a0c; font-size: 18px; }
+.tc .tc-one { font-size: 13px; }
+.tc-val { min-width: 52px; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; }
+.telegraph { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; padding: 4px; border-radius: 22px; background: #1b100a; border: 1px solid #b08a3e; }
+.telegraph button { min-height: 40px; border-radius: 18px; border: 0; background: none; color: #d8c79c; font-size: 14px; font-style: italic; padding: 0 2px; }
+.telegraph button.on { background: radial-gradient(#fff1c2, #d4a94e); color: #1d1208; font-weight: 700; font-style: normal; box-shadow: 0 0 8px rgba(241, 215, 154, 0.6); }
+.heading { display: flex; gap: 4px; align-items: center; }
+.heading .hm { flex: 1; min-height: 36px; border-radius: 6px; border: 1px solid #8a6a36; background: #3a2414; color: #d8c79c; font-size: 14px; font-style: italic; }
+.heading .hm.on { background: #e9dcb6; color: #2a1a0c; font-style: normal; }
+.heading .turn { display: flex; gap: 2px; }
+.heading .turn[hidden] { display: none; }
+.heading .turn button { width: 36px; height: 36px; border-radius: 6px; border: 1px solid #8a6a36; background: #e9dcb6; color: #2a1a0c; }
+.readout { display: flex; gap: 10px; align-items: center; font-size: 14px; color: #e4d6b0; flex-wrap: wrap; }
+.readout .find { margin-left: auto; min-height: 30px; padding: 2px 10px; border-radius: 15px; border: 1px solid #8a6a36; background: #3a2414; color: #e4d6b0; font-style: italic; }
+body:not(.flying) .readout .find { display: none; }
+.gauge { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.gauge .bar { flex: 1; height: 12px; border-radius: 6px; background: #1b100a; border: 1px solid #8a6a36; overflow: hidden; }
+.gauge .bar i { display: block; height: 100%; background: linear-gradient(#e7c879, #b0832e); }
+.gauge.low .bar i { background: linear-gradient(#f08a6a, #a8321c); }
+.gauge.low .g-read { color: #ffb39a; }
+.action { display: flex; flex-direction: column; gap: 4px; }
+.action .status { margin: 0; font-size: 14px; font-style: italic; color: #e4d6b0; min-height: 1em; }
+.action .status:empty { display: none; }
+.big.go {
+  font-family: 'Old Standard TT', Georgia, serif;
+  min-height: 46px; border-radius: 8px; border: 1px solid #f1d79a; font-size: 18px; letter-spacing: 0.06em;
+  background: linear-gradient(#d9b25c, #a87a2e); color: #1d1208; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+.big.go[hidden] { display: none; }
+.big.go:not(:disabled):hover { filter: brightness(1.08); }
+.giveup { align-self: flex-start; background: none; border: 0; color: #cdb98d; text-decoration: underline; font-size: 13px; font-style: italic; padding: 2px 0; }
+.giveup[hidden] { display: none; }
+
+/* The log page on arrival: a sheet of the ship's log over the globe. */
+.logpage { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(20, 12, 6, 0.55); padding: 12px; }
+.logpage[hidden] { display: none; }
+.logpage .page {
+  width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 18px 24px 20px; color: #2b2118;
+  background: #f6efd9 radial-gradient(ellipse at 30% 20%, rgba(200, 170, 110, 0.12), transparent 60%);
+  border: 1px solid #b89c66; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); font-family: 'Old Standard TT', Georgia, serif;
+}
+.logpage h2 { margin: 0; text-align: center; font: 400 26px 'Playfair Display SC', 'Old Standard TT', serif; letter-spacing: 0.12em; }
+.logpage .sub { margin: 2px 0 10px; text-align: center; font-style: italic; }
+.logpage .logmap { width: 100%; height: auto; border: 1px solid #c9b48a; }
+.logpage .legend { margin: 4px 0 8px; font-size: 13px; font-style: italic; display: flex; gap: 16px; justify-content: center; }
+.logpage .k-flown { color: #a6201a; }
+.logpage table { width: 100%; border-collapse: collapse; font-size: 15px; margin-bottom: 12px; }
+.logpage th { text-align: left; font-weight: 400; font-style: italic; padding: 3px 0; }
+.logpage td { padding: 3px 6px; border-bottom: 1px dotted #c9b48a; }
+.logpage td.plan { color: #6b5536; }
+.logpage tr.cols td { font-style: italic; font-size: 13px; color: #6b5536; border: 0; }
+.logpage .continue { width: 100%; }
+
+/* Small screens: the helm and log fold down; the officers sit folded at the bottom right. */
+@media (max-height: 600px), (max-width: 700px) {
+  .logstrip { left: 8px; top: 8px; width: min(300px, calc(100vw - 130px)); }
+  .log-head { min-height: 28px; font-size: 13px; }
+  .log-list { font-size: 13px; max-height: 30vh; }
+  .helm { left: 8px; bottom: 8px; width: 290px; padding: 6px 8px 8px; gap: 5px; }
+  .chrono .when { font-size: 13px; }
+  .chrono .date { display: none; }
+  .tc button { min-width: 34px; height: 34px; }
+  .telegraph button { min-height: 36px; font-size: 13px; }
+  .heading .hm { min-height: 34px; font-size: 13px; }
+  .readout { font-size: 13px; }
+  .action .status { font-size: 13px; }
+  .big.go { min-height: 42px; font-size: 16px; }
+}
+/* Short screens: the log page in two columns, the chart beside the figures. */
+@media (max-height: 600px) {
+  .logpage .page {
+    width: min(820px, 100%); padding: 8px 14px 10px; display: grid; gap: 4px 16px; align-items: start;
+    grid-template-columns: 1fr 1fr; grid-template-areas: 'h h' 's s' 'm f' 'l f' 'c c';
+  }
+  .logpage h2 { grid-area: h; font-size: 22px; }
+  .logpage .sub { grid-area: s; margin: 0; }
+  .logpage .logmap { grid-area: m; }
+  .logpage .legend { grid-area: l; flex-direction: column; gap: 0; margin: 0; }
+  .logpage table { grid-area: f; font-size: 13px; margin: 0; }
+  .logpage .continue { grid-area: c; min-height: 40px; }
+}
+@media (max-height: 420px) {
+  .heading, .readout .hdg { display: none; }
+  body.flying .heading { display: flex; }
+  .gauge { font-size: 13px; }
+}

@@ -51,6 +51,7 @@ const pxPerNm = (page) => page.evaluate(() => window.__game.globe.pxPerNm());
 
 /** The course's numbers match geo.js to the mile, in the slate too. */
 async function checkNumbers(page, who) {
+  await page.waitForTimeout(150); // the slate is written on the next frame
   const r = await read(page);
   const total = r.legs.reduce((s, d) => s + d, 0);
   check(r.slateLegs.length === r.legs.length, `${who}: slate shows ${r.slateLegs.length} legs, course has ${r.legs.length}`);
@@ -112,7 +113,7 @@ try {
     check((await read(page)).course.length === 4, 'mouse: Ctrl+Z did not bring the waypoint back');
     await page.keyboard.press('Control+y');
     check((await read(page)).course.length === 3, 'mouse: Ctrl+Y did not delete it again');
-    await page.mouse.click(1000, 600); // a fourth waypoint, for the numbers
+    await page.mouse.click(820, 420); // a fourth waypoint, for the numbers
     await checkNumbers(page, 'mouse after edits');
 
     // a drag on empty map with the pencil turns the globe and adds nothing
@@ -232,7 +233,7 @@ try {
     check((await read(page)).course.length === 2, 'touch: pinching added or removed a waypoint');
     // ruler by finger drag; undo button
     await page.tap('[data-tool="ruler"]');
-    await drag(300, 300, 420, 330);
+    await drag(360, 200, 480, 230);
     check((await read(page)).marks.some((m) => m.kind === 'ruler'), 'touch: a finger drag with the ruler drew nothing');
     await page.tap('.tool.undo');
     check(!(await read(page)).marks.some((m) => m.kind === 'ruler'), 'touch: the Undo button did not take the ruler away');
@@ -286,7 +287,8 @@ try {
     check(r.course.length === 3, `pad: three presses of A made ${r.course.length} waypoints`);
     check(r.legs.every((d) => d > 5), 'pad: the stick did not move the crosshair between waypoints');
     // hold A on a waypoint and steer: it moves
-    await press(PAD.SELECT); // jump to waypoint 1
+    await press(PAD.SELECT); // jump to the ship
+    await press(PAD.SELECT); // on to waypoint 1
     await press(PAD.SELECT); // and on to waypoint 2
     const w2 = (await read(page)).course[1];
     await btn(PAD.A, true); await pause(page, 100);

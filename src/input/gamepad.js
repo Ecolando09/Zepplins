@@ -3,7 +3,10 @@
 //   Left stick: turn the globe (slower when close)   Right stick up / down: zoom
 //   D-pad ◀ ▶: previous / next tool                   A: use the tool at the crosshair
 //   B: cancel; held, rub out what is under the crosshair
-//   Y: Chart or Follow view                            SELECT: jump to the next waypoint
+//   Y: Chart or Follow view                            SELECT: the ship, then each waypoint
+//   D-pad ▲ ▼: engine telegraph up / down              L / R: time compression down / up
+//   START: cast off / moor / close the log page        X: follow the course or hold a heading
+//   Right stick left / right: turn the held heading
 // The browser numbers buttons by position (0 bottom, 1 right, 2 left, 3 top). An Xbox-style pad
 // has A at the bottom; the PSG1 (Nintendo style) has A on the right and B at the bottom.
 const DEAD = 0.18;
@@ -18,7 +21,7 @@ export function padButtons(gp) {
     : { A: 0, B: 1, X: 2, Y: 3, L: 4, R: 5, SELECT: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 }
 
-export function createGamepad({ globe, tools, plot, onInput = () => {}, uiActive = () => false }) {
+export function createGamepad({ globe, tools, plot, ship = null, onInput = () => {}, ui = { active: () => false, confirm: () => {} } }) {
   let prev = []; // buttons pressed last frame
   let bDown = 0; // when B went down
   let bUsed = false;
@@ -42,9 +45,15 @@ export function createGamepad({ globe, tools, plot, onInput = () => {}, uiActive
     const lx = ax(0);
     const ly = ax(1);
     const ry = ax(3);
-    const any = down.some(Boolean) || lx || ly || ry;
+    const rx = ax(2);
+    const any = down.some(Boolean) || lx || ly || ry || rx;
     if (any) onInput('pad', gp);
-    if (uiActive()) { prev = down; return; } // a menu or the note box has the pad
+    if (ui.active()) {
+      // the log page or the note box has the pad: A, B or START closes it
+      if (pressed(B.A) || pressed(B.B) || pressed(B.START)) ui.confirm();
+      prev = down;
+      return;
+    }
 
     const [cx, cy] = centre();
     let movedGlobe = false;
@@ -58,10 +67,24 @@ export function createGamepad({ globe, tools, plot, onInput = () => {}, uiActive
     if (pressed(B.LEFT)) tools.nextTool(-1);
     if (pressed(B.RIGHT)) tools.nextTool(1);
     if (pressed(B.Y)) globe.setMode(globe.view.mode === 'chart' ? 'follow' : 'chart');
-    if (pressed(B.SELECT) && plot.course.length) {
-      selectIndex = (selectIndex + 1) % plot.course.length;
-      globe.centreOn(plot.course[selectIndex]);
-      movedGlobe = true;
+    if (pressed(B.SELECT)) {
+      // the ship first, then each waypoint in turn
+      const stops = [...(ship ? [ship.position()] : []), ...plot.course];
+      if (stops.length) {
+        selectIndex = (selectIndex + 1) % stops.length;
+        if (ship && selectIndex === 0) ship.find();
+        else globe.centreOn(stops[selectIndex]);
+        movedGlobe = true;
+      }
+    }
+    if (ship) {
+      if (pressed(B.UP)) ship.telegraphStep(1);
+      if (pressed(B.DOWN)) ship.telegraphStep(-1);
+      if (pressed(B.L)) ship.slower();
+      if (pressed(B.R)) ship.faster();
+      if (pressed(B.START)) ship.action();
+      if (pressed(B.X)) ship.toggleHeadingMode();
+      if (rx) ship.turn(rx * 40 * dt);
     }
     if (pressed(B.A)) tools.press(cx, cy, 'pad');
     else if (down[B.A] && movedGlobe) tools.move(cx, cy, 'pad');

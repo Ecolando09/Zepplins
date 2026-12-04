@@ -1,7 +1,6 @@
 // The plotting table's furniture on screen (plan sections 3 and 9): the tool tray (top right),
-// the navigator's slate (distance and still-air time for the course), a line of hints that names
-// the controls of whatever is in use (keys, touch, or the pad's buttons), and the note box for pins.
-import { formatNm, formatHeading, formatDuration } from '../sim/plot.js';
+// a line of hints that names the controls of whatever is in use (keys, touch, or the pad's
+// buttons), and the note box for pins. The navigator's slate is with the officers (bridge.js).
 
 const ICONS = {
   hand: '<path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12M11 11V5a1.5 1.5 0 0 1 3 0v6M14 11V6a1.5 1.5 0 0 1 3 0v6M17 12V8.5a1.5 1.5 0 0 1 3 0V15c0 4-2.5 6-6 6h-1c-2.5 0-4-1-5.5-3L4 13.5a1.5 1.5 0 0 1 2.3-1.9L8 13.5"/>',
@@ -13,6 +12,7 @@ const ICONS = {
   rubber: '<path d="M4 15.5L13.5 6a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 19.5H8z"/><path d="M9 10.5l5 5M8 19.5h12"/>',
   undo: '<path d="M9 5L4 10l5 5"/><path d="M4 10h10a5 5 0 0 1 0 10h-3"/>',
   redo: '<path d="M15 5l5 5-5 5"/><path d="M20 10H10a5 5 0 0 0 0 10h3"/>',
+  wind: '<path d="M3 8h11a3 3 0 1 0-3-3"/><path d="M3 12h15a3 3 0 1 1-3 3"/><path d="M3 16h7"/>',
 };
 const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -42,6 +42,7 @@ export function createTable(root, { plot, tools, globe }) {
         ${tools.TOOLS.map((t) => `<button type="button" class="tool" data-tool="${t.id}" title="${t.name} (${t.key})" aria-label="${t.name}">${svg(t.id)}<span class="key">${t.key === 'Space' ? '␣' : t.key}</span></button>`).join('')}
         <button type="button" class="tool undo" title="Undo (Ctrl+Z)" aria-label="Undo">${svg('undo')}</button>
         <button type="button" class="tool redo" title="Redo (Ctrl+Y)" aria-label="Redo">${svg('redo')}</button>
+        <button type="button" class="tool winds" title="Prevailing winds (V)" aria-label="Show the prevailing winds" aria-pressed="true">${svg('wind')}<span class="key">V</span></button>
       </div>
       <div class="tray-options">
         <div class="opt" data-for="ruler"><button type="button" class="chip" data-rhumb="0">Great circle</button><button type="button" class="chip" data-rhumb="1">Rhumb line</button></div>
@@ -49,20 +50,23 @@ export function createTable(root, { plot, tools, globe }) {
         <div class="opt" data-for="pencil"><button type="button" class="chip clear">Clear course</button></div>
       </div>
     </nav>
-    <section class="slate" aria-label="Navigator's slate">
-      <button type="button" class="slate-head" aria-expanded="true"><span>Navigator's slate</span><span class="fold">▾</span></button>
-      <div class="slate-sum"></div>
-      <div class="slate-body"></div>
-    </section>
     <p class="hint" role="status"></p>
     <input class="pin-note" type="text" maxlength="40" placeholder="Note for this pin" hidden />
   `);
   const tray = root.querySelector('.tray');
-  const slate = root.querySelector('.slate');
   const hintEl = root.querySelector('.hint');
   const note = root.querySelector('.pin-note');
   let input = 'mouse';
   let noteFor = null;
+  let winds = true;
+  const windListeners = new Set();
+  function setWinds(on) {
+    winds = on;
+    const b = tray.querySelector('.winds');
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+    for (const f of windListeners) f(on);
+  }
 
   tray.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -73,13 +77,8 @@ export function createTable(root, { plot, tools, globe }) {
     else if (b.dataset.rhumb) tools.setRhumb(b.dataset.rhumb === '1');
     else if (b.classList.contains('range')) tools.rangeCircle();
     else if (b.classList.contains('clear')) plot.clearCourse();
+    else if (b.classList.contains('winds')) setWinds(!winds);
     b.blur(); // keys go back to the globe
-  });
-  // a small screen starts with the slate folded to one line
-  if (Math.min(window.innerWidth, window.innerHeight) < 560) slate.classList.add('folded');
-  slate.querySelector('.slate-head').addEventListener('click', () => {
-    slate.classList.toggle('folded');
-    slate.querySelector('.slate-head').setAttribute('aria-expanded', String(!slate.classList.contains('folded')));
   });
 
   // ---------------------------------------------------------------- pin notes
@@ -110,31 +109,6 @@ export function createTable(root, { plot, tools, globe }) {
   });
   note.addEventListener('blur', () => closeNote(true));
 
-  // ---------------------------------------------------------------- the slate
-  function renderSlate() {
-    const legs = plot.legs();
-    const total = plot.totalNm();
-    const ship = tools.ship;
-    const sum = slate.querySelector('.slate-sum');
-    const body = slate.querySelector('.slate-body');
-    if (!legs.length) {
-      sum.textContent = plot.course.length ? 'One waypoint: add another.' : 'No course plotted.';
-      body.innerHTML = `<p class="empty">${plot.course.length ? 'Add the next waypoint with the course pencil.' : 'Choose the course pencil and put down waypoints.'}</p>`;
-      return;
-    }
-    sum.innerHTML = `<b data-v="total">${formatNm(total)}</b> · ${legs.length} leg${legs.length > 1 ? 's' : ''} · <b data-v="time">${formatDuration(total / ship.cruise)}</b>`;
-    const shown = legs.length > 6 ? legs.slice(-6) : legs;
-    body.innerHTML = `
-      <table>
-        <thead><tr><th>Leg</th><th>Distance</th><th>Heading</th></tr></thead>
-        <tbody>${legs.length > 6 ? `<tr class="more"><td colspan="3">… ${legs.length - 6} earlier</td></tr>` : ''}${shown.map((l) => `<tr><td>${l.index}</td><td data-leg="${l.index}">${formatNm(l.nm)}</td><td>${formatHeading(l.heading)}</td></tr>`).join('')}</tbody>
-      </table>
-      <p class="total">Whole course <b data-v="total">${formatNm(total)}</b></p>
-      <p>In still air, ${ship.name} at Cruise (${ship.cruise} kn): <b data-v="time">${formatDuration(total / ship.cruise)}</b></p>
-      <p>At Full (${ship.full} kn): ${formatDuration(total / ship.full)}</p>
-      ${total > ship.range ? `<p class="warn">Longer than the ${ship.name}'s range at Cruise (${formatNm(ship.range)}): it needs a mooring mast on the way.</p>` : `<p class="ok">Within the ${ship.name}'s range at Cruise (${formatNm(ship.range)}).</p>`}`;
-  }
-
   // ---------------------------------------------------------------- keeping it current
   function sync() {
     for (const b of tray.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === tools.tool);
@@ -144,10 +118,10 @@ export function createTable(root, { plot, tools, globe }) {
     for (const b of tray.querySelectorAll('[data-rhumb]')) b.classList.toggle('on', (b.dataset.rhumb === '1') === tools.rhumb);
     hintEl.textContent = hint(tools.tool, input, tools.drafting, tools.rhumb);
   }
-  plot.onChange(() => { renderSlate(); sync(); });
+  plot.onChange(sync);
   tools.onChange(sync);
-  renderSlate();
   sync();
+  setWinds(true);
 
   return {
     openNote,
@@ -161,5 +135,8 @@ export function createTable(root, { plot, tools, globe }) {
       sync();
     },
     get input() { return input; },
+    get winds() { return winds; },
+    setWinds,
+    onWinds(f) { windListeners.add(f); },
   };
 }
