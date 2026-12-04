@@ -72,6 +72,11 @@ After pushing, give the owner this command with the pushed commit's full id:
 curl -fsSL https://raw.githubusercontent.com/Ecolando09/Zepplins/<commit>/deploy/install-zepplins.sh | bash -s -- <commit>
 ```
 
-It runs on the server as root, builds that commit, copies it to `/var/www/play-sites/zepplins/`
+If the owner has set up automatic updates (`deploy/auto-update.sh`, see `deploy/README.md`), the
+server installs each push to the followed branch within about 5 minutes by itself; still give the
+command (it is harmless to run twice). A session on a new branch must tell the owner to run
+`zepplins-auto-update branch <branch>` once, or the server keeps following the old one.
+
+The install command runs on the server as root, builds that commit, copies it to `/var/www/play-sites/zepplins/`
 and adds a `/zepplins/` section (between `# zepplins begin` and `# zepplins end`) to the
 play.latlas.lol nginx or Caddy site, once. To test it locally, see `deploy/README.md`.

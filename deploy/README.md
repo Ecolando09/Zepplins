@@ -43,3 +43,21 @@ For Caddy, stop nginx and remove its play.latlas.lol site, put `127.0.0.1 play.l
 `/etc/hosts` and `play.latlas.lol` in `NO_PROXY`, and use a Caddyfile with a global block of
 `local_certs`, `skip_install_trust`, `http_port 8080`, `https_port 8443` followed by the
 fixture. Run with `CHECK_URL=https://play.latlas.lol:8443` and curl wrapped in `-k`.
+
+## Automatic updates (`auto-update.sh`)
+
+Set up once on the server (as root); afterwards the server installs each new push by itself:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Ecolando09/Zepplins/<commit>/deploy/auto-update.sh -o /usr/local/bin/zepplins-auto-update && bash /usr/local/bin/zepplins-auto-update install
+```
+
+A systemd timer (cron if there is no systemd) runs `zepplins-auto-update now` every 5 minutes:
+`git ls-remote` asks GitHub for the newest commit on the branch in `/etc/zepplins-auto-update.conf`
+(default `claude/dreamy-hamilton-rlyujh`); if it is not the one in
+`/var/lib/zepplins-auto-update/installed`, it downloads that commit's `install-zepplins.sh` and
+runs it. A commit that fails is written to `failed` and not retried. After an install it copies
+the checkout's `deploy/auto-update.sh` over itself. Log: `/var/log/zepplins-auto-update.log`.
+Other commands: `status`, `branch <name>` (a new session's branch), `off`, `on`, `uninstall`.
+Tested in a cloud session with a stand-in installer (`REPO`, `RAW`, `STATE`, `INSTALL` can be
+overridden); the timer itself was not, as cloud containers have no systemd.
