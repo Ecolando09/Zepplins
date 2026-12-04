@@ -1,5 +1,5 @@
 // Adds (or refreshes) the Zepplins block in the play.latlas.lol web server file.
-//   node deploy/site-block.mjs nginx /etc/nginx/sites-available/play.latlas.lol
+//   node deploy/site-block.mjs nginx /etc/nginx/sites-available/play.latlas.lol [play.latlas.lol]
 //   node deploy/site-block.mjs caddy /etc/caddy/Caddyfile [play.latlas.lol]
 // The block sits between "# zepplins begin" and "# zepplins end" lines. Any old
 // copy is taken out and the current one put back, so running it twice changes
@@ -58,20 +58,54 @@ export function removeBlock(lines) {
 const indentOf = (line) => line.match(/^\s*/)[0];
 const indent = (block, pad) => block.map((l) => pad + l);
 
-/** nginx: before `location /ws` in every server block that has one. */
-export function addNginx(text) {
-  const lines = removeBlock(text.split('\n'));
-  const out = [];
-  let count = 0;
-  for (const line of lines) {
-    if (/^\s*location\s+\/ws\b/.test(line)) {
-      out.push(...indent(NGINX, indentOf(line)));
-      count++;
+/**
+ * Splits nginx text into `server { ... }` blocks: [{ start, end }] line numbers, where
+ * `end` is the line holding the block's closing brace. Comments and quoted strings are ignored.
+ */
+export function serverBlocks(lines) {
+  const blocks = [];
+  let depth = 0;
+  let open = null; // { start, depth } of the server block we are in
+  lines.forEach((raw, i) => {
+    const line = raw.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""').replace(/#.*/, '');
+    for (const m of line.matchAll(/\bserver\s*\{|\{|\}/g)) {
+      if (m[0] === '}') {
+        depth--;
+        if (open && depth === open.depth) {
+          blocks.push({ start: open.start, end: i });
+          open = null;
+        }
+      } else {
+        if (m[0] !== '{' && !open) open = { start: i, depth };
+        depth++;
+      }
     }
-    out.push(line);
+  });
+  return blocks;
+}
+
+/**
+ * nginx: inside every server block for the domain that serves pages (has a `root`,
+ * `location` or `proxy_pass`), just before its closing brace. Blocks that only redirect
+ * (certbot's port-80 block) are left alone. Where the block sits in the server block
+ * makes no difference to nginx: `location =` and `location ^~` win however they are ordered.
+ */
+export function addNginx(text, domain = 'play.latlas.lol') {
+  const lines = removeBlock(text.split('\n'));
+  const nameRe = new RegExp(`^\\s*server_name\\s[^;]*(?<![\\w.-])${domain.replace(/\./g, '\\.')}(?![\\w.-])`);
+  const targets = serverBlocks(lines).filter(({ start, end }) => {
+    const body = lines.slice(start, end + 1).map((l) => l.replace(/#.*/, ''));
+    return body.some((l) => nameRe.test(l)) && body.some((l) => /^\s*(root|location|proxy_pass)\b/.test(l));
+  });
+  if (!targets.length) throw new Error(`no server block for ${domain} that serves pages`);
+  for (const { start, end } of [...targets].reverse()) {
+    const closing = lines[end];
+    if (closing.replace(/#.*/, '').trim() !== '}') throw new Error(`the closing brace on line ${end + 1} shares its line; can't place the block safely`);
+    const inner = lines.slice(start + 1, end).find((l) => l.trim());
+    const pad = inner ? indentOf(inner) : indentOf(lines[start]) + '    ';
+    lines.splice(end, 0, ...indent(NGINX, pad));
   }
-  if (!count) throw new Error('no "location /ws" found: is this the play.latlas.lol site file?');
-  return { text: out.join('\n'), count };
+  return { text: lines.join('\n'), count: targets.length };
 }
 
 /** Caddy: inside the site's block, before its catch-all `handle {`. */
@@ -99,7 +133,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const [kind, file, domain] = process.argv.slice(2);
   const before = readFileSync(file, 'utf8');
   try {
-    const { text } = kind === 'nginx' ? addNginx(before) : addCaddy(before, domain);
+    const { text } = kind === 'nginx' ? addNginx(before, domain) : addCaddy(before, domain);
     if (text === before) {
       console.log('unchanged');
     } else {

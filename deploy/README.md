@@ -10,15 +10,21 @@ the server as root (see the command in `CLAUDE.md`). It:
 4. copies `dist/` to `/var/www/play-sites/zepplins/` (never `/var/www/play`, which Lego Sky's
    deploys wipe), keeping `downloads/`;
 5. adds the `/zepplins/` section to the site with `site-block.mjs`, between
-   `# zepplins begin` and `# zepplins end` lines, before `location /ws` (nginx) or before the
-   catch-all `handle` (Caddy). It backs the file up, checks it with `nginx -t` or
-   `caddy validate`, and puts the backup back if the check fails. A second run changes nothing;
+   `# zepplins begin` and `# zepplins end` lines. nginx: it asks `nginx -T` which files name
+   the domain in a `server_name`, and puts the section at the end of every server block for
+   the domain that serves pages (has a `root`, `location` or `proxy_pass`), skipping
+   certbot's redirect-only block; where it sits does not matter to nginx. Caddy: before the
+   site's catch-all `handle`. It stops first if `nginx -t` already fails, backs the file up,
+   checks the result with `nginx -t` or `caddy validate`, and puts the backup back if the
+   check fails. A second run changes nothing. If it cannot place the section it prints an
+   outline of the file (server blocks, names, locations) to send back;
 6. checks `/zepplins/` and `/legoplane/` both answer 200.
 
 ## Testing it in a cloud session
 
 `npm test` covers `site-block.mjs` against copies of Lego Sky's files in `test-fixtures/`
-(`lego-sky-nginx.conf`, the same as certbot leaves it, and `lego-sky-Caddyfile`).
+(`lego-sky-nginx.conf`, the same as certbot leaves it, `lego-sky-Caddyfile`) and a hand-made
+nginx file with no `/ws` and two sites (`handmade-nginx.conf`), like the live server's turned out to be.
 
 For a full run, commit first, then:
 

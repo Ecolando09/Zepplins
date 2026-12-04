@@ -26,10 +26,20 @@ die() { printf '\n\033[1;31m!! %s\033[0m\n' "$*"; exit 1; }
 [ -n "$COMMIT" ] || die "Give the commit to install, like this: ... | bash -s -- <commit>"
 
 say "Looking for the $DOMAIN website on this server"
-NGINX_CONF=""
-for f in /etc/nginx/sites-available/$DOMAIN /etc/nginx/conf.d/$DOMAIN.conf; do
-  [ -f "$f" ] && { NGINX_CONF=$f; break; }
-done
+# The nginx files that really serve the domain: ask nginx itself (nginx -T prints every
+# file it loads), then fall back to the usual places Lego Sky's script writes.
+NGINX_CONFS=""
+if command -v nginx >/dev/null; then
+  NGINX_CONFS=$(nginx -T 2>/dev/null | awk -v d="$DOMAIN" '
+    /^# configuration file / { f = $4; sub(/:$/, "", f); next }
+    $1 == "server_name" { for (i = 2; i <= NF; i++) { n = $i; sub(/;$/, "", n); if (n == d) print f } }' | sort -u | while read -r f; do readlink -f "$f"; done | sort -u || true)
+fi
+if [ -z "$NGINX_CONFS" ]; then
+  for f in /etc/nginx/sites-available/$DOMAIN /etc/nginx/conf.d/$DOMAIN.conf; do
+    [ -f "$f" ] && { NGINX_CONFS=$(readlink -f "$f"); break; }
+  done
+fi
+NGINX_CONF=$(echo "$NGINX_CONFS" | head -1)
 CADDY_CONF=/etc/caddy/Caddyfile
 HAS_CADDY_SITE=no
 [ -f "$CADDY_CONF" ] && grep -Eq "^[^#]*\b${DOMAIN//./\\.}\b.*\{" "$CADDY_CONF" && HAS_CADDY_SITE=yes
@@ -42,7 +52,7 @@ elif [ "$HAS_CADDY_SITE" = yes ]; then
 else
   die "No $DOMAIN website found here (looked in nginx and Caddy). Run Lego Sky's install command first, then this one again."
 fi
-if [ "$SERVER" = nginx ]; then echo "Found nginx, site file $NGINX_CONF"; else echo "Found Caddy, site in $CADDY_CONF"; fi
+if [ "$SERVER" = nginx ]; then echo "Found nginx, site file(s): $(echo $NGINX_CONFS)"; else echo "Found Caddy, site in $CADDY_CONF"; fi
 
 say "Installing git, rsync and Node.js if they are missing"
 need=""
@@ -88,14 +98,26 @@ fi
 
 if [ "$SERVER" = nginx ]; then
   say "Adding /zepplins/ to the nginx site"
-  cp "$NGINX_CONF" "$NGINX_CONF.zepplins-backup"
-  RESULT=$(ZEPPLINS_WEB_ROOT=$WEB_ROOT node deploy/site-block.mjs nginx "$NGINX_CONF") || die "Couldn't change $NGINX_CONF (left as it was)."
-  if [ "$RESULT" = changed ]; then
+  if ! nginx -t >/tmp/zepplins-nginx-test 2>&1; then
+    cat /tmp/zepplins-nginx-test
+    die "nginx's settings already have a problem (before Zepplins changed anything), shown above. Send this output to Claude."
+  fi
+  CHANGED=no
+  for CONF in $NGINX_CONFS; do
+    cp "$CONF" "$CONF.zepplins-backup"
+    if ! RESULT=$(ZEPPLINS_WEB_ROOT=$WEB_ROOT node deploy/site-block.mjs nginx "$CONF" "$DOMAIN"); then
+      echo "Here is the outline of $CONF (server blocks, names and locations only):"
+      grep -nE '^\s*(server\b|server_name|listen|root|location|include|return|\})' "$CONF" | head -60 || true
+      die "Couldn't change $CONF (left as it was). Send this output to Claude."
+    fi
+    if [ "$RESULT" = changed ]; then CHANGED=yes; echo "Updated $CONF (backup: $CONF.zepplins-backup)"; fi
+  done
+  if [ "$CHANGED" = yes ]; then
     if nginx -t 2>/tmp/zepplins-nginx-test; then
       { systemctl reload nginx 2>/dev/null || nginx -s reload; }
-      echo "Added, and nginx reloaded. (Backup of the old file: $NGINX_CONF.zepplins-backup)"
+      echo "nginx accepted the change and was reloaded."
     else
-      cp "$NGINX_CONF.zepplins-backup" "$NGINX_CONF"
+      for CONF in $NGINX_CONFS; do cp "$CONF.zepplins-backup" "$CONF"; done
       cat /tmp/zepplins-nginx-test
       die "nginx did not accept the change, so the old file was put back. Send this output to Claude."
     fi
