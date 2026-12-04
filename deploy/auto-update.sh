@@ -3,6 +3,7 @@
 #
 # Set it up once, on the server:
 #   curl -fsSL https://raw.githubusercontent.com/Ecolando09/Zepplins/<commit>/deploy/auto-update.sh -o /usr/local/bin/zepplins-auto-update && bash /usr/local/bin/zepplins-auto-update install
+# (the setup gives the file permission to run, which curl -o does not)
 #
 # Every 5 minutes a timer asks GitHub for the newest commit on the game's branch (a read-only
 # question: no keys or passwords). When there is one it hasn't installed, it runs that commit's
@@ -77,6 +78,7 @@ case "${1:-now}" in
   install)
     command -v git >/dev/null || { apt-get update -qq; apt-get install -y -qq git >/dev/null; }
     [ "$(readlink -f "$0")" = "$SELF" ] || install -m 755 "$0" "$SELF"
+    chmod 755 "$SELF" # curl -o leaves it without permission to run
     [ -f "$CONF" ] || printf '# Settings for zepplins-auto-update\nBRANCH=%s\n' "$BRANCH" >"$CONF"
     mkdir -p "$STATE"
     touch "$LOG"
@@ -89,7 +91,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c '$SELF now >>$LOG 2>&1'
+ExecStart=/bin/sh -c 'bash $SELF now >>$LOG 2>&1'
 EOF
       cat >/etc/systemd/system/zepplins-auto-update.timer <<EOF
 [Unit]
@@ -107,14 +109,14 @@ EOF
       systemctl enable --now zepplins-auto-update.timer >/dev/null
       say "Timer set up: every 5 minutes, the server checks for a new Zepplins on branch $BRANCH."
     else
-      echo "*/5 * * * * root $SELF now >>$LOG 2>&1" >/etc/cron.d/zepplins-auto-update
+      echo "*/5 * * * * root bash $SELF now >>$LOG 2>&1" >/etc/cron.d/zepplins-auto-update
       say "Set up with cron: every 5 minutes, the server checks for a new Zepplins on branch $BRANCH."
     fi
     # the version already live counts as installed, if the owner installed it by hand
     if [ ! -f "$STATE/installed" ] && [ -d "$APP/.git" ]; then git -C "$APP" rev-parse HEAD >"$STATE/installed" 2>/dev/null || true; fi
     say "Checking now (this can take a few minutes if there is a new version)..."
-    "$SELF" now 2>&1 | tee -a "$LOG"
-    "$SELF" status
+    bash "$SELF" now 2>&1 | tee -a "$LOG"
+    bash "$SELF" status
     ;;
   now) check ;;
   status)
