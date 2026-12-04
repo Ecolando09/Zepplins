@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Zepplins' icon: a silver airship over a cream globe with a brass meridian ring, on mahogany.
+       Rendered to PNGs by tools/icons/make.mjs (npm run icons). Original art. -->
+  <defs>
+    <radialGradient id="paper" cx="0.4" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#f6ecd2"/>
+      <stop offset="0.7" stop-color="#e6d6b0"/>
+      <stop offset="1" stop-color="#b9a47a"/>
+    </radialGradient>
+    <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f4f0"/>
+      <stop offset="0.45" stop-color="#c9ccc8"/>
+      <stop offset="1" stop-color="#7f857f"/>
+    </linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f1d79a"/>
+      <stop offset="0.5" stop-color="#b08a3e"/>
+      <stop offset="1" stop-color="#7a5a22"/>
+    </linearGradient>
+    <clipPath id="g"><circle cx="256" cy="268" r="176"/></clipPath>
+  </defs>
+  <rect width="512" height="512" fill="#2a1d12"/>
+  <circle cx="256" cy="268" r="176" fill="url(#paper)"/>
+  <g clip-path="url(#g)" fill="none" stroke="#6b5338" stroke-width="3" opacity="0.55">
+    <ellipse cx="256" cy="268" rx="60" ry="176"/>
+    <ellipse cx="256" cy="268" rx="125" ry="176"/>
+    <line x1="256" y1="92" x2="256" y2="444"/>
+    <path d="M80 268h352M96 190q160 -24 320 0M96 346q160 24 320 0"/>
+  </g>
+  <g clip-path="url(#g)">
+    <path d="M118 300q40 -30 82 -8t70 34q18 30 -14 52t-76 8q-50 -22 -62 -86z" fill="#d9b8a0" opacity="0.8"/>
+    <path d="M300 170q40 -12 74 10t30 66q-30 16 -60 0t-44 -76z" fill="#cfd3a8" opacity="0.8"/>
+  </g>
+  <circle cx="256" cy="268" r="176" fill="none" stroke="url(#brass)" stroke-width="16"/>
+  <!-- the airship, a little above the globe, with its shadow -->
+  <ellipse cx="262" cy="300" rx="120" ry="18" fill="#2a1d12" opacity="0.22"/>
+  <g transform="rotate(-8 256 226)">
+    <path d="M378 226l40 -34v68z" fill="url(#silver)" stroke="#2f241a" stroke-width="5" stroke-linejoin="round"/>
+    <ellipse cx="248" cy="226" rx="148" ry="46" fill="url(#silver)" stroke="#2f241a" stroke-width="6"/>
+    <path d="M140 210q108 -22 216 0" fill="none" stroke="#ffffff" stroke-width="5" opacity="0.6"/>
+    <path d="M150 226h196M190 186v80M250 181v90M310 186v80" fill="none" stroke="#2f241a" stroke-width="2.5" opacity="0.35"/>
+    <rect x="218" y="270" width="64" height="20" rx="6" fill="#3a2b1e"/>
+    <path d="M226 270l-8 -10M274 270l8 -10" stroke="#3a2b1e" stroke-width="4"/>
+  </g>
+</svg>

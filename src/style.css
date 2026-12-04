@@ -263,3 +263,46 @@ body:not(.flying) .readout .find { display: none; }
   body.flying .heading { display: flex; }
   .gauge { font-size: 13px; }
 }
+
+/* ---------------------------------------------------------------- notes, the pad's highlight */
+.notices { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; flex-direction: column; gap: 6px; max-width: min(560px, 90vw); pointer-events: none; }
+.notices p { margin: 0; padding: 8px 14px; border-radius: 6px; background: rgba(28, 20, 13, 0.92); color: #efe4c8; border: 1px solid #b08a3e; font-size: 14px; pointer-events: auto; }
+.notices .warn { border-color: #d77a4a; }
+.notices a { color: #f1d79a; }
+body.flying .notices .getapp { display: none; }
+@media (max-width: 1000px) { body:not(.psg1) .notices { left: 320px; right: 240px; transform: none; max-width: none; align-items: center; } }
+/* the button the gamepad has highlighted in an open panel (any pad, any screen) */
+.padfocus { outline: 3px solid #f1d79a !important; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(241, 215, 154, 0.25), 0 0 14px rgba(241, 215, 154, 0.55) !important; }
+kbd.pad { display: inline-block; min-width: 1.5em; padding: 0 0.35em; margin: 0 1px; border-radius: 0.8em; background: #efe4c8; color: #1c140d; font: 700 12px/1.45 system-ui, sans-serif; text-align: center; }
+
+/* ---------------------------------------------------------------- PSG1 mode (plan section 12)
+   A small, nearly square page (about 620 x 540 in the app, 730 x 492 in the browser). The globe
+   takes the whole screen; the instruments shrink to a strip along the bottom; the helm (START) and
+   the officers' slate (X) open one at a time over the globe; touch controls are hidden. */
+.strip { display: none; }
+body.psg1 .strip {
+  display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 4;
+  padding: 4px 10px 5px; background: linear-gradient(#3a2716, #24170d); color: #efe4c8;
+  border-top: 2px solid #b08a3e; box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.45); font-size: 15px;
+}
+body.psg1 .s-row { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+body.psg1 .s-time { font-family: 'Old Standard TT', serif; font-size: 17px; }
+body.psg1 .s-tc { color: #d8c79c; }
+body.psg1 .s-tel { padding: 1px 10px; border-radius: 12px; background: radial-gradient(#fff1c2, #d4a94e); color: #1d1208; font-weight: 700; }
+body.psg1 .s-fuel { flex: 1; min-width: 60px; }
+body.psg1 .s-fuel .bar { display: block; height: 9px; border-radius: 5px; background: #1b100a; border: 1px solid #b08a3e; overflow: hidden; }
+body.psg1 .s-fuel .bar i { display: block; height: 100%; background: linear-gradient(#f1d79a, #b08a3e); }
+body.psg1 .s-fuel.low .bar i { background: linear-gradient(#f0a080, #b04a2a); }
+body.psg1 .s-tool { font-style: italic; color: #f1d79a; }
+body.psg1 .s-hint { margin-top: 3px; font-size: 13px; color: #d8c79c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.psg1 .tray, body.psg1 .hint, body.psg1 .cartouche .note { display: none !important; }
+/* the panels: hidden until the pad opens one, then over the globe above the strip */
+body.psg1 .helm, body.psg1 .slate { display: none; }
+body.psg1.menu-helm .helm, body.psg1.menu-slate .slate {
+  display: block; position: fixed; z-index: 5; left: 50%; right: auto; top: auto; bottom: 66px;
+  transform: translateX(-50%); width: min(400px, calc(100vw - 24px)); max-height: calc(100vh - 80px); overflow: auto;
+}
+body.psg1.menu-slate .slate .slate-body { max-height: calc(100vh - 170px); overflow: auto; }
+body.psg1 .logstrip { top: 6px; left: 6px; max-width: min(380px, 62vw); }
+body.psg1 .notices { top: auto; bottom: 64px; }
+body.psg1 .logpage .page { max-height: calc(100vh - 16px); }

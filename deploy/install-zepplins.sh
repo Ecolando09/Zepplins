@@ -92,7 +92,8 @@ mkdir -p "$WEB"
 rsync -a --delete --exclude /downloads/ dist/ "$WEB/"
 chmod -R a+rX "$WEB_ROOT"
 
-# The Android apps (phone and PSG1) arrive in a later version; this is where they will be built.
+# The Android apps (phone and PSG1), rebuilt only when something in them changed. Signed with
+# Lego Sky's key in /etc/latlas-play, which is never replaced or deleted.
 if [ -d android ] && [ -f deploy/build-apps.sh ]; then
   say "Android apps"
   bash deploy/build-apps.sh "$WEB/downloads" || echo "!! Couldn't build the apps; the website is updated anyway."
@@ -156,6 +157,9 @@ if [ "$L" = 200 ]; then echo "Lego Sky:  $CHECK_URL/legoplane/ is still working.
 say "Done"
 if [ "$ok" = yes ]; then
   echo "Open https://$DOMAIN/zepplins/ to play."
+  [ -s "$WEB/downloads/zepplins.apk" ] && echo "Phone app: https://$DOMAIN/zepplins/downloads/zepplins.apk"
+  [ -s "$WEB/downloads/zepplins-psg1.apk" ] && echo "PSG1 app:  https://$DOMAIN/zepplins/downloads/zepplins-psg1.apk"
+  true
 else
   echo "Something above didn't answer as it should. Send everything this printed to Claude."
   exit 1

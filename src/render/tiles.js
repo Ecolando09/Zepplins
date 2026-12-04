@@ -12,7 +12,7 @@ import { TILE_PX } from './cube.js';
  * opts: { worldBase, styleKey, maxBytes, workers, anisotropy, onTile(key) }
  */
 export function createTileSource(opts) {
-  const maxBytes = opts.maxBytes ?? 200e6;
+  let maxBytes = opts.maxBytes ?? 200e6;
   const cache = new Map(); // key → { texture, bytes, used, level }
   const pending = new Map(); // key → { id, face, level, tx, ty, scale, priority, sent }
   const queue = []; // keys waiting for a painter
@@ -149,6 +149,8 @@ export function createTileSource(opts) {
   }
 
   return {
+    /** Change the memory limit (PSG1 mode lowers it); the oldest tiles go at the next check. */
+    setMaxBytes(n) { maxBytes = n; },
     /** The texture of a tile if painted (and mark it used this frame), else null. */
     get(key) {
       const e = cache.get(key);

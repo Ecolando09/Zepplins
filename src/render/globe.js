@@ -86,11 +86,17 @@ function tileInfo(face, level, tx, ty) {
   return t;
 }
 
+const LIGHT_BYTES = 90e6;
+
 export function createGlobe(canvas, options = {}) {
   const styleKey = options.styleKey || DEFAULT_STYLE;
   const style = STYLES[styleKey] || STYLES[DEFAULT_STYLE];
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // Light mode (the PSG1, plan section 12): fewer screen pixels to fill and plainer tiles, for
+  // 30 frames a second on a handheld. options.tilePx 256 halves the tiles too (?tiles=256).
+  let light = !!options.light;
+  const fullDpr = Math.min(window.devicePixelRatio || 1, 2);
+  let dpr = light ? Math.min(fullDpr, 1.25) : fullDpr;
   renderer.setPixelRatio(dpr);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -138,7 +144,7 @@ export function createGlobe(canvas, options = {}) {
   const tiles = createTileSource({
     worldBase: options.worldBase,
     styleKey,
-    maxBytes: options.maxBytes ?? (Math.min(window.innerWidth, window.innerHeight) < 600 ? 120e6 : 200e6),
+    maxBytes: options.maxBytes ?? (light ? LIGHT_BYTES : Math.min(window.innerWidth, window.innerHeight) < 600 ? 120e6 : 200e6),
     anisotropy: renderer.capabilities.getMaxAnisotropy(),
     noWorkers: options.noWorkers,
     onTile: () => { dirty = true; },
@@ -252,7 +258,7 @@ export function createGlobe(canvas, options = {}) {
     const horizon = Math.acos(Math.min(1, 1 / D));
     const focal = cssH / (2 * Math.tan((FOV / 2) * D2R)); // CSS pixels per radian at the screen's middle
     const centreDir = new THREE.Vector3(...toVec(view));
-    const texScale = dpr >= 1.5 ? 2 : 1;
+    const texScale = light ? (options.tilePx === 256 ? 0.5 : 1) : dpr >= 1.5 ? 2 : 1;
     const leaves = [];
     const visit = (face, level, tx, ty) => {
       const t = tileInfo(face, level, tx, ty);
@@ -293,7 +299,7 @@ export function createGlobe(canvas, options = {}) {
     for (const { t, off } of leaves) {
       maxLevel = Math.max(maxLevel, t.level);
       wanted.add(t.key);
-      const scale = t.level >= 3 ? texScale : 1;
+      const scale = texScale < 1 || t.level >= 3 ? texScale : 1;
       tiles.request(t.face, t.level, t.tx, t.ty, t.level * 100 + off * 10, scale);
       let tex = tiles.get(t.key);
       let show = t;
@@ -446,6 +452,16 @@ export function createGlobe(canvas, options = {}) {
   resize();
   return {
     view, drag, zoom, turn, pick, project, centreOn, setMode, resize, render, renderer, nmAcross, pxPerNm,
+    get light() { return light; },
+    /** Switch light mode on (PSG1 mode turns it on when the PSG1's pad is first used). */
+    setLight(on) {
+      if (light === !!on) return;
+      light = !!on;
+      dpr = light ? Math.min(fullDpr, 1.25) : fullDpr;
+      renderer.setPixelRatio(dpr);
+      tiles.setMaxBytes(light ? LIGHT_BYTES : 200e6);
+      resize();
+    },
     get width() { return cssW; },
     get height() { return cssH; },
     get dirty() { return dirty; },

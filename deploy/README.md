@@ -61,3 +61,21 @@ the checkout's `deploy/auto-update.sh` over itself. Log: `/var/log/zepplins-auto
 Other commands: `status`, `branch <name>` (a new session's branch), `off`, `on`, `uninstall`.
 Tested in a cloud session with a stand-in installer (`REPO`, `RAW`, `STATE`, `INSTALL` can be
 overridden); the timer itself was not, as cloud containers have no systemd.
+
+## The Android apps
+
+`install-zepplins.sh` runs `deploy/build-apps.sh`, which builds the phone app and the PSG1 app
+(`deploy/build-apk.sh`, Lego Sky's script renamed) into `/var/www/play-sites/zepplins/downloads/`:
+`zepplins.apk`, `zepplins-psg1.apk`, and a small `.json` beside each with its version and size.
+They are rebuilt only when something that goes into them changed (hashes kept in
+`/opt/latlas-play/zepplins-apk/`). A failure there is reported and the website is updated anyway.
+
+They are signed with **Lego Sky's key**, `/etc/latlas-play/android-release.keystore` (alias
+`legosky`, password in `android-keystore-pass` beside it). The scripts make it only if it is
+missing and never replace or delete it: Android only installs an update signed with the same key.
+
+To build one by hand in a test machine (with a throwaway key):
+
+```bash
+npm run build:app && KEYSTORE=/tmp/k/test.keystore PASS_FILE=/tmp/k/pass bash deploy/build-apk.sh /tmp/zepplins.apk
+```

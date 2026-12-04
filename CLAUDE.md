@@ -40,6 +40,10 @@ npm run test:e2e       # browser tests (Playwright, already installed in cloud s
 npm run test:all       # all of the above in order (includes the review sheets)
 npm run world          # remake the world into public/world/ (about 50 s; same seed gives the same files)
 npm run sheets         # save the review sheets as pictures in tools/tests/out/sheets/ (needs a build)
+npm run build:app      # the phone app's offline copy into dist-app/
+npm run build:psg1     # the PSG1 app's copy into dist-psg1/ (always PSG1 mode, 620 px wide)
+npm run icons          # remake the PNG icons from tools/icons/icon.svg (checked in)
+bash deploy/build-apk.sh OUT.apk [psg1]   # an APK (needs aapt etc.; the server's install does this)
 ```
 
 The world: `tools/worldgen/` (layout.mjs is the hand-made design: continents, ranges, regions,
@@ -66,6 +70,15 @@ arrival log page. Keys: 0-4 telegraph, + / - clock, Backspace 1×, Enter cast of
 A/D turn, G find ship, V winds. Pad: D-pad ▲▼ telegraph, L/R clock, START cast off/moor, X heading mode.
 `tools/tests/voyage.mjs` flies Skaldby to Skausyuld with mouse, touch and pad and checks time and fuel
 against the slate's forecast (within 3%). `?debug` adds `__game.step(seconds)` to run the clock.
+PSG1 and the apps (milestone 5): `src/ui/psg1.js` (PSG1 mode, the app's virtual pad
+`window.zepplinsPad`, PadNav for walking panels with the pad), `src/sim/save.js` (every save; inside
+an app through `window.ZepplinsSave` so online and offline share one career; never opens a newer
+save). Pad: START opens the helm (clock waits; Cast off/Moor highlighted, A presses), X the
+officers' slate; D-pad walks, B closes. `globe.setLight()` / `?light`, `?tiles=256` for the PSG1.
+`android/` is Lego Sky's app shell renamed (packages `lol.latlas.zepplins` and `.psg1`);
+`deploy/build-apps.sh` builds both on the server into `downloads/`, signed with Lego Sky's key in
+`/etc/latlas-play/` (alias `legosky`; never replace it). Bump `versionCode` in
+`android/AndroidManifest.xml` when the shell changes. `tools/tests/apps.mjs` tests the copies offline.
 Review sheets in the browser: `?sheet=index`, `?sheet=world`, `?sheet=home&style=B`, etc.
 Milestone 1 review pictures for the owner are in `docs/review/m1/`.
 

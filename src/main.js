@@ -1,6 +1,10 @@
-// Zepplins: start-up. Milestone 4: the first voyage. The plotting table on the atlas globe, the
-// airship flying the pencilled course through the prevailing winds, and mooring at the far end;
-// with mouse and keys, touch, and a gamepad.
+// Zepplins: start-up. The plotting table on the atlas globe, the airship flying the pencilled
+// course through the prevailing winds, and mooring at the far end; with mouse and keys, touch,
+// and a gamepad. Milestone 5: PSG1 mode, the phone and PSG1 apps (one save through the app).
+//
+// Three builds of the same page (vite.config.js): the website; `--mode app`, the copy inside the
+// phone app for when it is offline; `--mode psg1`, the PSG1 app's copy, always in PSG1 mode.
+// __PSG1__ and __BUNDLED__ (inside an app) are fixed when it is built.
 import './style.css';
 import { createGlobe } from './render/globe.js';
 import { createOverlay } from './render/overlay.js';
@@ -15,6 +19,8 @@ import { createTools } from './input/tools.js';
 import { attachPointer } from './input/pointer.js';
 import { attachKeys } from './input/keys.js';
 import { createGamepad, isPsg1Pad } from './input/gamepad.js';
+import { enablePsg1, onPsg1, installAppPad } from './ui/psg1.js';
+import { pageSaves } from './sim/save.js';
 import { createTable } from './ui/table.js';
 import { createBridge } from './ui/bridge.js';
 
@@ -23,8 +29,12 @@ const PLOT_KEY = 'zepplins.plot';
 const GAME_KEY = 'zepplins.game';
 const AUTOSAVE_S = 6 * 3600; // game time between autosaves under way
 
-const load = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
-const store = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private browsing: not kept */ } };
+const saves = pageSaves(window);
+const load = (key) => saves.load(key);
+const store = (key, v) => saves.store(key, JSON.parse(JSON.stringify(v)));
+const SITE = 'https://play.latlas.lol/zepplins/';
+
+if (__PSG1__) { installAppPad(window); enablePsg1(); }
 
 async function start() {
   const canvas = document.getElementById('globe');
@@ -33,7 +43,10 @@ async function start() {
     worldBase,
     styleKey: params.get('style') || undefined,
     noWorkers: params.has('noworkers'),
+    light: __PSG1__ || params.has('light'),
+    tilePx: +params.get('tiles') || undefined,
   });
+  onPsg1(() => { globe.setLight(true); document.body.classList.add('pad'); });
   const overlay = createOverlay(document.getElementById('pencil'), globe);
   const plot = createPlot(load(PLOT_KEY));
   let overlayDirty = true;
@@ -77,7 +90,7 @@ async function start() {
     const f = globe[name];
     globe[name] = (...a) => { tracking = false; return f(...a); };
   }
-  const bridge = createBridge(document.getElementById('table'), { game, plot, globe, table, onCentreShip: findShip });
+  const bridge = createBridge(document.getElementById('table'), { game, plot, globe, table, tools, onCentreShip: findShip });
   game.onEvent((e) => {
     overlayDirty = true;
     if (e.type === 'castOff') { saveGame(); findShip(); }
@@ -85,7 +98,9 @@ async function start() {
     if (e.type === 'gaveUp') { saveGame(); globe.centreOn(game.ship); }
     if (e.type === 'railHome') { plot.clearCourse(); saveGame(); globe.centreOn(game.ship); }
   });
-  if (game.mode === 'port' && !load(GAME_KEY)) globe.centreOn(game.ship, 1.9); // a first visit starts over the home port
+  // start over the ship: in port close enough to see the coast, under way following her
+  if (game.mode === 'flying') findShip();
+  else globe.centreOn(game.ship, 1.9);
 
   // one set of ship's orders for the keys and the pad
   const ship = {
@@ -107,7 +122,7 @@ async function start() {
   canvas.addEventListener('pointerleave', () => { pointerAt = null; });
   const setInput = (kind, gp) => {
     table.setInput(kind);
-    if (gp && isPsg1Pad(gp)) document.body.classList.add('psg1');
+    if (gp && isPsg1Pad(gp)) enablePsg1();
     overlayDirty = true;
   };
   const keys = attachKeys({ globe, tools, plot, ship, onInput: setInput, pointerAt: () => pointerAt });
@@ -118,7 +133,16 @@ async function start() {
       active: () => table.noteOpen || bridge.logPageOpen,
       confirm: () => { if (bridge.logPageOpen) bridge.closeLogPage(); else document.activeElement?.blur(); },
     },
+    menu: bridge.menu,
   });
+  // the phone's Back button inside the app: closes what is open, else leaves the app
+  window.zepplinsBack = () => {
+    if (bridge.logPageOpen) bridge.closeLogPage();
+    else if (bridge.menu.open()) bridge.menu.close();
+    else if (tools.cancel()) { /* a half-drawn mark dropped */ } else return false;
+    return true;
+  };
+  appNotices();
   const toolClass = () => document.body.classList.toggle('tool-hand', tools.tool === 'hand');
   tools.onChange(toolClass);
   toolClass();
@@ -162,7 +186,7 @@ async function start() {
   function frame(now) {
     const dt = Math.min(0.25, (now - lastFrame) / 1000); // a hidden tab does not jump ahead
     pad.poll(now);
-    if (game.mode === 'flying' && !bridge.logPageOpen) {
+    if (game.mode === 'flying' && !bridge.logPageOpen && !bridge.menu.open()) {
       game.step(dt * game.compression);
       overlayDirty = true;
       if (game.t - savedAt > AUTOSAVE_S) saveGame();
@@ -193,6 +217,34 @@ async function start() {
       /** Run the game clock on by some seconds of game time (plan section 10: tests step directly). */
       step: (seconds) => { game.step(seconds); follow(1); overlayDirty = true; bridge.update(true); },
     };
+  }
+}
+
+/**
+ * Notes along the cartouche: a save from a newer Zepplins (not opened, not overwritten); the
+ * Android app on Android browsers; inside the phone app, a newer app on the server.
+ */
+function appNotices() {
+  const box = document.createElement('div');
+  box.className = 'notices';
+  document.body.append(box);
+  const add = (html, cls) => { box.insertAdjacentHTML('beforeend', `<p class="${cls}">${html}</p>`); };
+  if (saves.newer) {
+    add(__BUNDLED__
+      ? 'Your career was saved by a newer Zepplins. Update the app to carry on with it; until then nothing is saved.'
+      : 'Your career was saved by a newer Zepplins. Reload the page to carry on with it; until then nothing is saved.', 'warn newer');
+  }
+  const appVersion = +(navigator.userAgent.match(/ZepplinsApp\/(\d+)/)?.[1] || 0);
+  if (appVersion && !__PSG1__) {
+    // in the phone app: offer a newer app when the server has one (also from the offline copy, when online)
+    fetch(new URL('downloads/zepplins.json', SITE), { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((latest) => {
+        if (latest.versionCode > appVersion) add(`<a href="${new URL('downloads/zepplins.apk', SITE).href}">A newer app is out (version ${latest.versionName}): get it</a>`, 'getapp');
+      })
+      .catch(() => {});
+  } else if (!__BUNDLED__ && /Android/i.test(navigator.userAgent) && !/psg1/i.test(navigator.userAgent)) {
+    add('<a href="./downloads/zepplins.apk">Get the Android app</a> (plays offline too)', 'getapp');
   }
 }
 

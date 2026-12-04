@@ -9,12 +9,13 @@ import { windFrom, compassPoint, beaufort, SURFACE_FACTOR, beltShift } from '../
 import { windAt } from '../sim/game.js';
 import { burnRate, speedFor } from '../sim/airship.js';
 import { initialHeading } from '../sim/geo.js';
+import { PadNav } from './psg1.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const tons = (t) => `${t.toFixed(2)} t`;
 const windWords = (w) => (w.speed < 1 ? 'Calm' : `${beaufort(w.speed)} from the ${compassPoint(w.from)}, ${Math.round(w.speed)} knots`);
 
-export function createBridge(root, { game, plot, globe, table, onCentreShip = () => {} }) {
+export function createBridge(root, { game, plot, globe, table, tools = null, onCentreShip = () => {} }) {
   root.insertAdjacentHTML('beforeend', `
     <section class="logstrip" aria-label="Log">
       <button type="button" class="log-head" aria-expanded="true"><span>Log</span><span class="fold">▾</span></button>
@@ -58,6 +59,16 @@ export function createBridge(root, { game, plot, globe, table, onCentreShip = ()
       <div class="slate-sum"></div>
       <div class="slate-body"></div>
     </section>
+    <section class="strip" aria-label="Instruments">
+      <div class="s-row">
+        <span class="s-when"><b class="s-time"></b> <span class="s-tc"></span></span>
+        <span class="s-tel"></span>
+        <span class="s-spd"></span>
+        <span class="s-fuel"><span class="bar"><i></i></span></span>
+        <span class="s-tool"></span>
+      </div>
+      <div class="s-hint"></div>
+    </section>
     <div class="logpage" role="dialog" aria-modal="true" aria-label="Ship's log" hidden>
       <div class="page">
         <h2>Ship's Log</h2>
@@ -81,6 +92,25 @@ export function createBridge(root, { game, plot, globe, table, onCentreShip = ()
   let slateAt = 0;
   let giveUpArmed = false;
   let slateStale = false;
+  // the panels the pad opens one at a time (on the PSG1 they are hidden until then)
+  let menu = null;
+  const nav = new PadNav(() => (menu === 'helm' ? helm : menu === 'slate' ? slate : null));
+  function showMenu(name) {
+    menu = name;
+    document.body.classList.toggle('menu-helm', name === 'helm');
+    document.body.classList.toggle('menu-slate', name === 'slate');
+    if (name === 'slate') { slate.classList.remove('folded'); renderSlate(); }
+    nav.sync();
+    update(true);
+  }
+  function closeMenu() {
+    menu = null;
+    document.body.classList.remove('menu-helm', 'menu-slate');
+    nav.sync();
+    document.activeElement?.blur?.();
+    update(true);
+  }
+  const strip = $('.strip');
   const small = () => Math.min(window.innerWidth, window.innerHeight) < 560;
   if (small()) { slate.classList.add('folded'); logstrip.classList.add('folded'); }
 
@@ -255,6 +285,22 @@ export function createBridge(root, { game, plot, globe, table, onCentreShip = ()
     for (const b of helm.querySelectorAll('[data-tel]')) { const on = +b.dataset.tel === sh.telegraph; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
     for (const b of helm.querySelectorAll('[data-hmode]')) b.classList.toggle('on', b.dataset.hmode === sh.headingMode);
     helm.querySelector('.turn').hidden = sh.headingMode !== 'hold';
+    // the PSG1's instrument strip
+    set(strip.querySelector('.s-time'), 's-time', formatTime(game.t));
+    set(strip.querySelector('.s-tc'), 's-tc', flying ? `${game.compression}×` : '');
+    set(strip.querySelector('.s-tel'), 's-tel', TELEGRAPH[sh.telegraph]);
+    set(strip.querySelector('.s-spd'), 's-spd', flying ? `${formatHeading(sh.heading)} ${Math.round(sh.gs)} kn` : `At ${game.port?.name || ''}`);
+    strip.querySelector('.s-fuel i').style.width = `${((sh.fuel / game.shipClass().fuel) * 100).toFixed(1)}%`;
+    strip.querySelector('.s-fuel').classList.toggle('low', sh.fuel / game.shipClass().fuel < 0.2);
+    if (tools) set(strip.querySelector('.s-tool'), 's-tool', tools.TOOLS.find((t) => t.id === tools.tool)?.name || '');
+    const goWord = flying ? (game.mooring().mast && !game.mooring().problem ? `Moor at ${game.mooring().mast.name}` : 'Helm') : (game.castOffProblem() ? 'Helm' : 'Cast off');
+    const hint = menu
+      ? '✚ choose · A press · B back' + (menu === 'helm' ? ' · START close' : ' · X close')
+      : `A ${tools?.tool === 'hand' ? 'grab' : 'use'} · B cancel · ◀▶ tool · ▲▼ engines · L R clock · START ${goWord === 'Helm' ? 'helm' : goWord.replace(/ at .*/, '').toLowerCase()} · X officers`;
+    if (last['s-hint'] !== hint) {
+      last['s-hint'] = hint;
+      strip.querySelector('.s-hint').innerHTML = hint.replace(/\b(A|B|X|L|R|START|SELECT)\b|([◀▶▲▼✚]+)/g, (m) => `<kbd class="pad">${m}</kbd>`);
+    }
     set($('.hdg'), 'hdg', sh.headingMode === 'hold' ? `Heading ${formatHeading(sh.holdHeading)}` : `Heading ${formatHeading(sh.heading)}`);
     set($('.spd'), 'spd', flying ? `${Math.round(sh.airspeed)} kn air · ${Math.round(sh.gs)} kn ground` : `Moored at ${game.port?.name || ''}`);
     const cap = game.shipClass().fuel;
@@ -314,6 +360,8 @@ export function createBridge(root, { game, plot, globe, table, onCentreShip = ()
     update,
     action,
     get logPageOpen() { return !logpage.hidden; },
+    /** The panel the pad has open ('helm', 'slate') or null; the clock waits while one is open. */
+    menu: { open: () => menu, show: showMenu, close: closeMenu, nav },
     closeLogPage,
     openLogPage,
     get forecast() { return forecast; },

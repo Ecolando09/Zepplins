@@ -258,7 +258,12 @@ try {
     await pause(page, 600);
     s = await state(page);
     const forecast = s.forecast;
-    await press(PAD.START); // cast off
+    await press(PAD.START); // the helm opens, the clock waits, Cast off is highlighted
+    let m = await page.evaluate(() => ({ open: window.__game.bridge.menu.open(), focus: document.querySelector('.padfocus')?.textContent, psg1: document.body.classList.contains('psg1') }));
+    check(m.psg1, 'pad: PSG1 mode did not come on with the PSG1 pad');
+    check(m.open === 'helm' && m.focus === 'Cast off', `pad: START opened ${m.open} with "${m.focus}" highlighted`);
+    await page.screenshot({ path: `${out}voyage-psg1-helm.png` });
+    await press(PAD.A); // cast off, and the helm closes
     for (let i = 0; i < 4; i++) await press(PAD.R);
     await press(PAD.UP); // Cruise to Full
     s = await state(page);
@@ -271,12 +276,24 @@ try {
     if (check(s.voyage?.final, 'pad: never reached the mast')) checkAgainstForecast('pad', forecast, s);
     await press(PAD.DOWN); await press(PAD.DOWN); // Cruise → Half → Slow
     await page.evaluate(() => window.__game.step(60));
-    await press(PAD.START); // moor
+    await press(PAD.START); // the helm, with Moor highlighted
+    m = await page.evaluate(() => ({ open: window.__game.bridge.menu.open(), focus: document.querySelector('.padfocus')?.textContent }));
+    check(m.open === 'helm' && /Moor at Skausyuld/.test(m.focus || ''), `pad: over the mast, START opened ${m.open} with "${m.focus}" highlighted`);
+    await press(PAD.A); // moor
     s = await state(page);
     check(s.logPage && s.port === 'Skausyuld', `pad: START over the mast at Slow: log page ${s.logPage}, at ${s.port}`);
     await page.screenshot({ path: `${out}voyage-psg1-log.png` });
     await press(PAD.A);
     check(!(await state(page)).logPage, 'pad: A did not close the log page');
+    // X opens the officers' slate; the D-pad walks its tabs; A picks one; X closes it
+    await press(PAD.X);
+    await press(PAD.RIGHT);
+    await press(PAD.A);
+    m = await page.evaluate(() => ({ open: window.__game.bridge.menu.open(), tab: document.querySelector('.slate [data-tab].on')?.dataset.tab }));
+    check(m.open === 'slate' && m.tab === 'eng', `pad: X, ▶, A: ${m.open} open on the ${m.tab} tab, not the engineer's`);
+    await page.screenshot({ path: `${out}voyage-psg1-slate.png` });
+    await press(PAD.X);
+    check(!(await page.evaluate(() => window.__game.bridge.menu.open())), 'pad: X did not close the slate');
     await page.evaluate(() => window.__game.drawNow());
     await page.screenshot({ path: `${out}voyage-psg1-port.png` });
     check(!page.errors.length, `pad: console errors: ${page.errors.join(' | ')}`);
