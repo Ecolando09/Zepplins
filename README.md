@@ -1,5 +1,9 @@
 # Zepplins
 
-A course-plotting game: command an airship over a globe of a fictional world, drawn in the style of a 1900s atlas. It will be played at https://play.latlas.lol/zepplins/.
+A course-plotting game: command an airship over a globe of a fictional world, drawn in the style of a 1900s atlas. Played at https://play.latlas.lol/zepplins/.
 
-Nothing is built yet. The plan for the build session is in [`docs/plans/01-zepplins-plan.md`](docs/plans/01-zepplins-plan.md); its last section has the prompt that starts the build.
+- The plan: [`docs/plans/01-zepplins-plan.md`](docs/plans/01-zepplins-plan.md)
+- How to work on it (commands, rules, deploy): [`CLAUDE.md`](CLAUDE.md)
+- How it is deployed: [`deploy/README.md`](deploy/README.md)
+
+Built so far: milestone 0, a placeholder globe you can turn and zoom, and the install script.

@@ -196,7 +196,7 @@ A fight lasts two to five minutes and there is always a way to try to run. Outco
 
 ### Tone
 
-A boys'-adventure-story war: crews are rescued, ransomed or taken prisoner, nothing is shown of anyone hurt, towns and passenger ships are never targets, and the player cannot turn pirate.
+**Grittier** (the owner's choice, 2026-12-04, replacing the boys'-adventure-story tone first proposed). The war is hard-edged: airships go down in flames, crews are lost as well as captured, the log and telegrams report losses and hardship in plain, period words, and a lost voyage can cost crew who have to be replaced. Still: towns are never targets, nothing gory is shown (the game is all chart and paper), and the player cannot turn pirate. Passenger ships stay off-limits to the player (assumed; the owner can say otherwise). The player's own ship is still never lost for good (section 4).
 
 ## 9. Screen, controls, sound
 
@@ -442,12 +442,14 @@ Answered on 2026-12-04:
 | Names | Generated; the owner can rename anything |
 | How is play.latlas.lol deployed? | The owner runs Lego Sky's `install-play.sh` by `curl ... \| bash`, as root. Zepplins gets its own command in the same style (section 11) |
 
-Still open (the plan assumes the first answer):
+Answered on 2026-12-04, at the start of the build:
 
-1. **nginx or Caddy on the server?** Not known yet; the script handles both and says which it found.
-2. **A Zepplins card on the play.latlas.lol homepage?** Assumed: yes, later, as a small separate job in the Lego Sky repository once the game is worth showing (after milestone 4).
-3. **A Play Solana store listing for the PSG1 app?** Assumed: no. The app is built and kept, and the PSG1 is played through its browser.
-4. **Is the tone in section 8 right?** Assumed: adventure-story, nobody shown hurt, towns never targets, the player cannot turn pirate.
+| Question | Answer |
+| --- | --- |
+| nginx or Caddy on the server? | **nginx** (the script still handles both and says which it found) |
+| A Zepplins card on the play.latlas.lol homepage? | **Yes, now**: a separate small change in `Ecolando09/Airplane-Game` (`homepage/`), shipped with Lego Sky's own deploy command |
+| A Play Solana store listing for the PSG1 app? | **No**. The app is built and kept, and the PSG1 is played through its browser |
+| Is the tone in section 8 right? | **Grittier**: section 8's Tone is rewritten to match |
 
 ## 16. Prompt to start the build session
 

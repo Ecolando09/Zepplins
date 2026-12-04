@@ -1,0 +1,39 @@
+# Deploying Zepplins
+
+`install-zepplins.sh` puts the game on https://play.latlas.lol/zepplins/. The owner runs it on
+the server as root (see the command in `CLAUDE.md`). It:
+
+1. stops if not root, or if there is no play.latlas.lol site in nginx or Caddy (Lego Sky's
+   `install-play.sh` makes that site);
+2. installs git, rsync and Node.js only if missing;
+3. fetches the given commit into `/opt/latlas-play/Zepplins`, runs `npm ci` and `npm run build`;
+4. copies `dist/` to `/var/www/play-sites/zepplins/` (never `/var/www/play`, which Lego Sky's
+   deploys wipe), keeping `downloads/`;
+5. adds the `/zepplins/` section to the site with `site-block.mjs`, between
+   `# zepplins begin` and `# zepplins end` lines, before `location /ws` (nginx) or before the
+   catch-all `handle` (Caddy). It backs the file up, checks it with `nginx -t` or
+   `caddy validate`, and puts the backup back if the check fails. A second run changes nothing;
+6. checks `/zepplins/` and `/legoplane/` both answer 200.
+
+## Testing it in a cloud session
+
+`npm test` covers `site-block.mjs` against copies of Lego Sky's files in `test-fixtures/`
+(`lego-sky-nginx.conf`, the same as certbot leaves it, and `lego-sky-Caddyfile`).
+
+For a full run, commit first, then:
+
+```bash
+apt-get install -y nginx caddy
+# nginx: cloud containers have no IPv6, so drop the [::] lines from the test copy
+grep -v '\[::\]' deploy/test-fixtures/lego-sky-nginx.conf > /etc/nginx/sites-available/play.latlas.lol
+ln -sf /etc/nginx/sites-available/play.latlas.lol /etc/nginx/sites-enabled/; rm -f /etc/nginx/sites-enabled/default
+mkdir -p /var/www/play/legoplane && echo ok > /var/www/play/legoplane/index.html
+nginx
+REPO=$PWD CHECK_URL=http://localhost bash deploy/install-zepplins.sh $(git rev-parse HEAD)
+node tools/tests/load.mjs http://localhost/zepplins/
+```
+
+For Caddy, stop nginx and remove its play.latlas.lol site, put `127.0.0.1 play.latlas.lol` in
+`/etc/hosts` and `play.latlas.lol` in `NO_PROXY`, and use a Caddyfile with a global block of
+`local_certs`, `skip_install_trust`, `http_port 8080`, `https_port 8443` followed by the
+fixture. Run with `CHECK_URL=https://play.latlas.lol:8443` and curl wrapped in `-k`.
