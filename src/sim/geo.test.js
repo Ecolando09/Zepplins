@@ -48,3 +48,59 @@ describe('great circles', () => {
     near(initialHeading(a, b), 57, 1e-6);
   });
 });
+
+import { finalHeading, intermediate, greatCirclePoints, rhumbHeading, rhumbDistance, rhumbPoints, circlePoints, crossTrack, angleAt } from './geo.js';
+
+describe('tools maths', () => {
+  it('final heading: along the equator it stays east; over the pole it flips', () => {
+    near(finalHeading({ lat: 0, lon: 0 }, { lat: 0, lon: 40 }), 90, 1e-9);
+    // north-east from mid-latitudes, a great circle bends towards the east
+    expect(finalHeading({ lat: 40, lon: -70 }, { lat: 50, lon: 0 })).toBeGreaterThan(initialHeading({ lat: 40, lon: -70 }, { lat: 50, lon: 0 }));
+  });
+  it('the half-way point is half the distance from each end', () => {
+    const a = { lat: 10, lon: -40 };
+    const b = { lat: 50, lon: 30 };
+    const m = intermediate(a, b, 0.5);
+    near(distance(a, m), distance(a, b) / 2, 1e-6);
+    near(distance(m, b), distance(a, b) / 2, 1e-6);
+  });
+  it('great-circle points are evenly spaced and end at both ends', () => {
+    const a = { lat: 0, lon: 170 };
+    const b = { lat: 20, lon: -160 };
+    const pts = greatCirclePoints(a, b, 100);
+    near(pts[0].lat, a.lat); near(pts.at(-1).lon, b.lon, 1e-9);
+    let sum = 0;
+    for (let i = 1; i < pts.length; i++) { const d = distance(pts[i - 1], pts[i]); expect(d).toBeLessThanOrEqual(100 + 1e-9); sum += d; }
+    near(sum, distance(a, b), 1e-6);
+  });
+  it('rhumb lines: due east along a parallel, longer than the great circle off the equator', () => {
+    const a = { lat: 60, lon: 0 };
+    const b = { lat: 60, lon: 90 };
+    near(rhumbHeading(a, b), 90, 1e-9);
+    near(rhumbDistance(a, b), 90 * 60 * Math.cos(Math.PI / 3), 1e-6); // 2,700 nm along the 60th parallel
+    expect(rhumbDistance(a, b)).toBeGreaterThan(distance(a, b));
+    near(rhumbDistance({ lat: 0, lon: 0 }, { lat: 30, lon: 0 }), 1800, 1e-6);
+    near(rhumbHeading({ lat: 0, lon: 0 }, { lat: -30, lon: 0 }), 180, 1e-9);
+  });
+  it('rhumb points keep one heading and cross the 180° line', () => {
+    const a = { lat: 20, lon: 170 };
+    const b = { lat: 35, lon: -165 };
+    const h = rhumbHeading(a, b);
+    const pts = rhumbPoints(a, b, 50);
+    for (let i = 1; i < pts.length; i++) near(rhumbHeading(pts[i - 1], pts[i]), h, 1e-6);
+    near(pts.at(-1).lat, b.lat, 1e-9); near(pts.at(-1).lon, b.lon, 1e-9);
+  });
+  it('a circle on the globe is every point at its radius', () => {
+    for (const p of circlePoints({ lat: 70, lon: 20 }, 500, 24)) near(distance({ lat: 70, lon: 20 }, p), 500, 1e-6);
+  });
+  it('cross-track: a point north of an eastward equator leg is to the left', () => {
+    const r = crossTrack({ lat: 1, lon: 5 }, { lat: 0, lon: 0 }, { lat: 0, lon: 10 });
+    near(r.cross, -60, 1e-6);
+    near(r.along, 300, 1e-3);
+    expect(crossTrack({ lat: 0, lon: -3 }, { lat: 0, lon: 0 }, { lat: 0, lon: 10 }).along).toBeLessThan(0);
+  });
+  it('angle at a vertex', () => {
+    near(angleAt({ lat: 0, lon: 0 }, { lat: 10, lon: 0 }, { lat: 0, lon: 10 }), 90, 1e-9);
+    near(angleAt({ lat: 0, lon: 0 }, { lat: 0, lon: -10 }, { lat: 0, lon: 10 }), 180, 1e-9);
+  });
+});

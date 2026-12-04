@@ -41,3 +41,93 @@ body.close .cartouche .note { opacity: 0; }
   .cartouche .edition { font-size: 14px; }
   .cartouche .note { display: none; }
 }
+
+/* ---------------------------------------------------------------- the plotting table (milestone 3) */
+/* The pencil layer lies over the globe and lets every pointer through to it. */
+#pencil { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#globe { cursor: crosshair; }
+body.tool-hand #globe { cursor: grab; }
+body.tool-hand #globe.dragging, #globe.dragging { cursor: grabbing; }
+
+/* The tool tray: brass-edged ivory buttons, top right. */
+.tray { position: fixed; top: 12px; right: 12px; display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 8px; z-index: 3; pointer-events: none; }
+.tray-tools, .tray-options .opt > * { pointer-events: auto; }
+.tray-tools {
+  display: grid; grid-template-columns: repeat(2, 48px); gap: 6px; padding: 8px;
+  background: linear-gradient(#3b2a1a, #2a1d12); border: 1px solid #6b5230; border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 230, 180, 0.15);
+}
+.tool {
+  position: relative; width: 48px; height: 48px; padding: 0; border-radius: 8px; cursor: pointer;
+  background: linear-gradient(#f4ecd6, #ddd0b0); border: 1px solid #8a6a36; color: #3a2a1a;
+  box-shadow: inset 0 -2px 0 rgba(90, 60, 20, 0.25);
+}
+.tool svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tool .key { position: absolute; right: 3px; bottom: 1px; font-size: 10px; color: #7a6040; }
+.tool.on { background: linear-gradient(#c99a45, #a87a2e); color: #20140a; border-color: #f1d79a; box-shadow: 0 0 0 2px rgba(241, 215, 154, 0.5); }
+.tool.on .key { color: #3a2410; }
+.tool:disabled { opacity: 0.4; cursor: default; }
+.tool:focus-visible, .chip:focus-visible, .slate-head:focus-visible { outline: 2px solid #f1d79a; outline-offset: 2px; }
+.tray-options .opt { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; }
+.tray-options .opt[hidden] { display: none; }
+.chip {
+  min-height: 40px; padding: 6px 12px; border-radius: 20px; cursor: pointer; white-space: nowrap;
+  font: italic 15px 'Old Standard TT', Georgia, serif; color: #3a2a1a;
+  background: #efe4c8; border: 1px solid #8a6a36; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.chip.on { background: #c99a45; border-color: #f1d79a; }
+
+/* The navigator's slate: a dark writing slate in a wooden frame, bottom left. */
+.slate {
+  position: fixed; left: 12px; bottom: 12px; width: 300px; max-height: calc(100vh - 140px); overflow: auto; z-index: 3;
+  background: #2d3330; color: #e8e6dc; border: 6px solid #6a4a2a; border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 0 30px rgba(0, 0, 0, 0.45);
+  font-family: 'Old Standard TT', Georgia, serif;
+}
+.slate-head {
+  display: flex; justify-content: space-between; width: 100%; min-height: 40px; padding: 6px 12px; cursor: pointer;
+  background: none; border: 0; border-bottom: 1px dashed rgba(232, 230, 220, 0.3); color: inherit;
+  font: italic 16px 'Old Standard TT', Georgia, serif; letter-spacing: 0.04em;
+}
+.slate .fold { transition: transform 0.2s; }
+.slate.folded .fold { transform: rotate(-90deg); }
+.slate-sum { padding: 6px 12px; font-size: 15px; }
+.slate:not(.folded) .slate-sum { display: none; }
+.slate.folded .slate-body { display: none; }
+.slate-body { padding: 4px 12px 10px; font-size: 14px; }
+.slate table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.slate th { text-align: left; font-weight: 400; font-style: italic; opacity: 0.7; padding: 2px 0; }
+.slate td { padding: 2px 0; }
+.slate tr.more td { opacity: 0.6; font-style: italic; }
+.slate p { margin: 6px 0 0; }
+.slate .total { border-top: 1px solid rgba(232, 230, 220, 0.35); padding-top: 6px; }
+.slate .warn { color: #f0b08a; }
+.slate .ok { opacity: 0.75; }
+.slate .empty { opacity: 0.75; font-style: italic; }
+
+/* A line of help along the bottom, in the words of the controls in use. */
+.hint {
+  position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 2; margin: 0;
+  max-width: min(640px, calc(100vw - 660px)); padding: 6px 14px; border-radius: 6px; pointer-events: none;
+  background: rgba(28, 20, 13, 0.72); color: #e7dcc0; font: italic 14px 'Old Standard TT', Georgia, serif; text-align: center;
+}
+@media (max-width: 1100px) { .hint { left: auto; right: 12px; transform: none; max-width: calc(100vw - 340px); } }
+
+.pin-note {
+  position: fixed; z-index: 4; width: 220px; padding: 8px 10px; border-radius: 4px;
+  font: italic 15px 'IM Fell English', Georgia, serif; color: #2b2118; background: #fbf3dc; border: 1px solid #8a6a36;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+
+/* Small screens (phones on their side, the PSG1): smaller tray, the slate folds to one line. */
+@media (max-height: 600px), (max-width: 700px) {
+  .tray { top: 8px; right: 8px; }
+  .tray-tools { grid-template-columns: repeat(2, 44px); gap: 4px; padding: 5px; }
+  .tool { width: 44px; height: 44px; }
+  .tool .key { display: none; }
+  .slate { width: 250px; left: 8px; bottom: 8px; border-width: 4px; max-height: calc(100vh - 80px); }
+  .hint { font-size: 13px; bottom: 8px; right: 8px; left: auto; transform: none; max-width: calc(100vw - 280px); }
+  body.touch .tool .key, body.pad .tool .key { display: none; }
+}
+body.touch .tool .key, body.pad .tool .key { display: none; }
+/* the PSG1 and other pads: the help line is the guide, so keep it */

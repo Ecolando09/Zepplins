@@ -51,6 +51,13 @@ The globe (milestone 2): `src/render/globe.js` picks tiles by how big they show 
 keeps painted tiles (worker pool, memory limit), `tileWorker.js` paints them. Keys: arrows, Page Up/Down,
 Tab (Chart/Follow), Q/E, Home. `?fps` shows frame rate and tile memory; `?noworkers` paints on the page.
 `tools/tests/globe.mjs` checks load time, gaps, sharpness at the closest zoom, input and memory.
+Plotting (milestone 3): `src/sim/plot.js` (course and marks, undo/redo, saved in localStorage
+`zepplins.plot`), `src/render/overlay.js` (the pencil layer over the globe), `src/input/tools.js`
+(the tools, behind press/move/release/secondary/cancel), `pointer.js` (mouse and touch), `keys.js`,
+`gamepad.js` (crosshair; PSG1 has A = button 1, B = button 0), `src/ui/table.js` (tray, slate, hints).
+Keys: W pencil, R ruler (again: rhumb), C compass, P protractor, M pin, E rubber, Space hand,
+Ctrl+Z / Ctrl+Y, Escape; comma and full stop turn the Follow view. Ship numbers: `src/sim/data/ships.js`.
+`tools/tests/tools.mjs` plots with mouse, touch (CDP touch events) and a pretend PSG1 pad.
 Review sheets in the browser: `?sheet=index`, `?sheet=world`, `?sheet=home&style=B`, etc.
 Milestone 1 review pictures for the owner are in `docs/review/m1/`.
 

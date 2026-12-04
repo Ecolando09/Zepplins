@@ -72,3 +72,89 @@ export function destination(start, heading, dist) {
   const lo2 = lo1 + Math.atan2(Math.sin(h) * Math.sin(d) * Math.cos(la1), Math.cos(d) - Math.sin(la1) * Math.sin(la2));
   return { lat: la2 * R2D, lon: wrapLon(lo2 * R2D) };
 }
+
+/** Heading at the end of the great circle from a to b (as you arrive at b), degrees true. */
+export function finalHeading(a, b) {
+  return wrapHeading(initialHeading(b, a) + 180);
+}
+
+/** The point a fraction f (0..1) of the way along the great circle from a to b. */
+export function intermediate(a, b, f) {
+  const d = distance(a, b) / EARTH_RADIUS_NM;
+  if (d < 1e-12) return { lat: a.lat, lon: a.lon };
+  const A = Math.sin((1 - f) * d) / Math.sin(d);
+  const B = Math.sin(f * d) / Math.sin(d);
+  const va = toVec(a);
+  const vb = toVec(b);
+  return fromVec([A * va[0] + B * vb[0], A * va[1] + B * vb[1], A * va[2] + B * vb[2]]);
+}
+
+/** Points along the great circle from a to b, no more than `stepNm` apart, both ends included. */
+export function greatCirclePoints(a, b, stepNm = 60) {
+  const n = Math.max(1, Math.ceil(distance(a, b) / stepNm));
+  const out = [];
+  for (let i = 0; i <= n; i++) out.push(intermediate(a, b, i / n));
+  return out;
+}
+
+// Rhumb lines (constant compass heading), on the sphere.
+const mercY = (lat) => Math.log(Math.tan(Math.PI / 4 + (Math.max(-89.9999, Math.min(89.9999, lat)) * D2R) / 2));
+
+/** The constant heading of the rhumb line from a to b, degrees true. */
+export function rhumbHeading(a, b) {
+  const dlo = wrapLon(b.lon - a.lon) * D2R;
+  return wrapHeading(Math.atan2(dlo, mercY(b.lat) - mercY(a.lat)) * R2D);
+}
+
+/** Length of the rhumb line from a to b, nautical miles (never shorter than the great circle). */
+export function rhumbDistance(a, b) {
+  const dla = (b.lat - a.lat) * D2R;
+  const dlo = wrapLon(b.lon - a.lon) * D2R;
+  const dpsi = mercY(b.lat) - mercY(a.lat);
+  const q = Math.abs(dpsi) > 1e-12 ? dla / dpsi : Math.cos(a.lat * D2R);
+  return Math.hypot(dla, q * dlo) * EARTH_RADIUS_NM;
+}
+
+/** Points along the rhumb line from a to b, no more than `stepNm` apart. */
+export function rhumbPoints(a, b, stepNm = 60) {
+  const n = Math.max(1, Math.ceil(rhumbDistance(a, b) / stepNm));
+  const y0 = mercY(a.lat);
+  const y1 = mercY(b.lat);
+  const dlo = wrapLon(b.lon - a.lon);
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const f = i / n;
+    // along a rhumb line, latitude moves evenly with distance, longitude evenly with Mercator y
+    const lat = a.lat + (b.lat - a.lat) * f;
+    const g = Math.abs(y1 - y0) > 1e-9 ? (mercY(lat) - y0) / (y1 - y0) : f;
+    out.push({ lat, lon: wrapLon(a.lon + dlo * g) });
+  }
+  return out;
+}
+
+/** Points of a true circle on the globe: every point `radiusNm` from `centre`. */
+export function circlePoints(centre, radiusNm, n = 96) {
+  const out = [];
+  for (let i = 0; i <= n; i++) out.push(destination(centre, (360 * i) / n, radiusNm));
+  return out;
+}
+
+/**
+ * Where p lies against the great-circle leg a → b: `cross` is the distance off the line in
+ * nautical miles (positive to the right of the direction of travel), `along` the distance from
+ * a along the line to the nearest point (may be < 0 or beyond the leg's end).
+ */
+export function crossTrack(p, a, b) {
+  const d13 = distance(a, p) / EARTH_RADIUS_NM;
+  const t13 = initialHeading(a, p) * D2R;
+  const t12 = initialHeading(a, b) * D2R;
+  const x = Math.asin(Math.max(-1, Math.min(1, Math.sin(d13) * Math.sin(t13 - t12))));
+  const at = Math.acos(Math.max(-1, Math.min(1, Math.cos(d13) / Math.cos(x)))) * Math.sign(Math.cos(t13 - t12) || 1);
+  return { cross: x * EARTH_RADIUS_NM, along: at * EARTH_RADIUS_NM };
+}
+
+/** The angle at `vertex` between the directions to a and to b, 0..180 degrees. */
+export function angleAt(vertex, a, b) {
+  const d = Math.abs(wrapHeading(initialHeading(vertex, b) - initialHeading(vertex, a)));
+  return d > 180 ? 360 - d : d;
+}

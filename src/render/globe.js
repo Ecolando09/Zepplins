@@ -427,12 +427,27 @@ export function createGlobe(canvas, options = {}) {
     dirty = true;
   }
 
+  /**
+   * Where a position shows on screen (CSS pixels), and whether it can be seen (on the near side
+   * of the globe and in front of the camera). Uses the camera as last placed by render().
+   */
+  const pv = new THREE.Vector3();
+  function project(p) {
+    const [x, y, z] = toVec(p);
+    pv.set(x, y, z);
+    const front = pv.dot(camera.position) > 1;
+    pv.project(camera);
+    return { x: ((pv.x + 1) / 2) * cssW, y: ((1 - pv.y) / 2) * cssH, front: front && pv.z < 1 };
+  }
+
   /** Nautical miles across the screen's narrower side, now. */
   const nmAcross = () => Math.min(cssW, cssH) / pxPerNm();
 
   resize();
   return {
-    view, drag, zoom, turn, pick, centreOn, setMode, resize, render, renderer, nmAcross,
+    view, drag, zoom, turn, pick, project, centreOn, setMode, resize, render, renderer, nmAcross, pxPerNm,
+    get width() { return cssW; },
+    get height() { return cssH; },
     get dirty() { return dirty; },
     set dirty(v) { dirty = v; },
     stats() {

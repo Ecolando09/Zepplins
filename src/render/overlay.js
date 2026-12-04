@@ -1,0 +1,322 @@
+// The pencil layer (plan section 10, "Things that change are never baked into tiles"): a flat
+// canvas over the globe where the course, the tools' marks and their numbers are drawn each
+// frame, projected through the globe's camera, so pencil stays sharp at any zoom. It also keeps
+// what it drew in screen space, so the tools can tell what is under the pointer.
+import { greatCirclePoints, rhumbPoints, circlePoints, intermediate, distance, initialHeading, finalHeading, rhumbHeading, rhumbDistance, angleAt, destination } from '../sim/geo.js';
+import { formatNm, formatHeading, formatDuration } from '../sim/plot.js';
+
+const PENCIL = 'rgba(52, 48, 44, 0.92)';
+const PENCIL_SOFT = 'rgba(52, 48, 44, 0.55)';
+const HILITE = 'rgba(176, 58, 36, 0.95)'; // what the rubber or a delete would take
+const HALO = 'rgba(255, 246, 214, 0.85)'; // paper showing round the lettering
+const FONT = 'IM Fell English';
+
+export function createOverlay(canvas, globe) {
+  const ctx = canvas.getContext('2d');
+  let w = 0;
+  let h = 0;
+  let dpr = 1;
+  let hits = []; // what was drawn, for hit tests: { kind, index?, id?, pts: [[x, y], …] | point: [x, y] }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = canvas.clientWidth;
+    h = canvas.clientHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+
+  /** Screen polylines for a list of positions, split where the line goes out of sight. */
+  function screenLines(pts) {
+    const out = [];
+    let cur = null;
+    for (const p of pts) {
+      const s = globe.project(p);
+      if (!s.front) { cur = null; continue; }
+      if (!cur) { cur = []; out.push(cur); }
+      cur.push([s.x, s.y]);
+    }
+    return out.filter((l) => l.length > 1);
+  }
+
+  const step = () => Math.max(1.5, globe.nmAcross() / 80); // nm between points of a drawn curve
+
+  function stroke(lines, { colour = PENCIL, width = 1.6, dash = null } = {}) {
+    ctx.save();
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (dash) ctx.setLineDash(dash);
+    for (const l of lines) {
+      ctx.beginPath();
+      ctx.moveTo(l[0][0], l[0][1]);
+      for (let i = 1; i < l.length; i++) ctx.lineTo(l[i][0], l[i][1]);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** Lettering in pencil with a little paper round it; `angle` in radians, kept upright. */
+  function letter(text, x, y, { angle = 0, size = 15, colour = PENCIL, italic = true, align = 'center', base = 'middle', offset = 0, face = FONT } = {}) {
+    if (angle > Math.PI / 2 || angle < -Math.PI / 2) angle += Math.PI;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.translate(0, offset);
+    ctx.font = `${italic ? 'italic ' : ''}${size}px "${face}", Georgia, serif`;
+    ctx.textAlign = align;
+    ctx.textBaseline = base;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = HALO;
+    ctx.lineWidth = 3.5;
+    const lines = String(text).split('\n');
+    lines.forEach((t, i) => {
+      const dy = (i - (lines.length - 1) / 2) * size * 1.3;
+      ctx.strokeText(t, 0, dy);
+      ctx.fillStyle = colour;
+      ctx.fillText(t, 0, dy);
+    });
+    ctx.restore();
+  }
+
+  const textWidth = (text, size = 15) => {
+    ctx.font = `italic ${size}px "${FONT}", Georgia, serif`;
+    return Math.max(...String(text).split('\n').map((t) => ctx.measureText(t).width));
+  };
+
+  /** A label at a point along a line, following the line's direction on screen. */
+  function labelAlong(text, a, b, { side = -1, size = 15, colour = PENCIL, minPx = 0 } = {}) {
+    const m = intermediate(a, b, 0.5);
+    const sm = globe.project(m);
+    if (!sm.front) return;
+    const s1 = globe.project(intermediate(a, b, 0.45));
+    const s2 = globe.project(intermediate(a, b, 0.55));
+    const sa = globe.project(a);
+    const sb = globe.project(b);
+    const len = Math.hypot(sb.x - sa.x, sb.y - sa.y);
+    if (minPx && len < Math.max(minPx, textWidth(text, size) + 24)) return;
+    let ang = Math.atan2(s2.y - s1.y, s2.x - s1.x);
+    const flip = ang > Math.PI / 2 || ang < -Math.PI / 2;
+    letter(text, sm.x, sm.y, { angle: ang, size, colour, offset: (flip ? -side : side) * (size * 0.95) });
+  }
+
+  // ---------------------------------------------------------------- pieces
+  function drawWaypoint(p, i, { hot, first }) {
+    const s = globe.project(p);
+    if (!s.front) return;
+    hits.push({ kind: 'waypoint', index: i, point: [s.x, s.y] });
+    ctx.save();
+    ctx.strokeStyle = hot ? HILITE : PENCIL;
+    ctx.fillStyle = 'rgba(255, 248, 228, 0.75)';
+    ctx.lineWidth = hot ? 2.2 : 1.6;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    if (first) { ctx.beginPath(); ctx.arc(s.x, s.y, 9, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 1.4, 0, Math.PI * 2);
+    ctx.fillStyle = hot ? HILITE : PENCIL;
+    ctx.fill();
+    ctx.restore();
+    letter(String(i + 1), s.x + 11, s.y - 12, { size: 14, italic: false, face: 'Old Standard TT', colour: hot ? HILITE : PENCIL });
+  }
+
+  function drawCourse(plot, state) {
+    const c = plot.course;
+    const legs = plot.legs();
+    for (const l of legs) {
+      const hot = state.hot?.kind === 'leg' && state.hot.index === l.index;
+      const lines = screenLines(greatCirclePoints(l.from, l.to, step()));
+      stroke(lines, { colour: hot ? HILITE : PENCIL, width: hot ? 2.4 : 1.7 });
+      for (const pts of lines) hits.push({ kind: 'leg', index: l.index, pts });
+      labelAlong(`${formatNm(l.nm)}  ${formatHeading(l.heading)}`, l.from, l.to, { minPx: 60, colour: hot ? HILITE : PENCIL });
+    }
+    // the next leg, following the pointer while the pencil is out
+    if (state.ghost && c.length) {
+      const a = c[c.length - 1];
+      stroke(screenLines(greatCirclePoints(a, state.ghost, step())), { colour: PENCIL_SOFT, width: 1.4, dash: [6, 5] });
+      labelAlong(`${formatNm(distance(a, state.ghost))}  ${formatHeading(initialHeading(a, state.ghost))}`, a, state.ghost, { colour: PENCIL_SOFT, minPx: 40 });
+    }
+    c.forEach((p, i) => drawWaypoint(p, i, { hot: state.hot?.kind === 'waypoint' && state.hot.index === i, first: i === 0 }));
+  }
+
+  function endTick(p, colour) {
+    const s = globe.project(p);
+    if (!s.front) return;
+    ctx.save();
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(s.x - 5, s.y - 5); ctx.lineTo(s.x + 5, s.y + 5);
+    ctx.moveTo(s.x + 5, s.y - 5); ctx.lineTo(s.x - 5, s.y + 5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawMark(m, state, draft = false) {
+    const hot = !draft && state.hot?.kind === 'mark' && state.hot.id === m.id;
+    const colour = hot ? HILITE : draft ? PENCIL_SOFT : PENCIL;
+    const reg = (pts) => { if (!draft) hits.push({ kind: 'mark', id: m.id, pts }); };
+    const regPt = (p) => { const s = globe.project(p); if (!draft && s.front) hits.push({ kind: 'mark', id: m.id, point: [s.x, s.y] }); };
+    if (m.kind === 'ruler') {
+      if (!m.b) { endTick(m.a, colour); return; }
+      const gc = screenLines(greatCirclePoints(m.a, m.b, step()));
+      if (m.rhumb) {
+        const rl = screenLines(rhumbPoints(m.a, m.b, step()));
+        stroke(gc, { colour: PENCIL_SOFT, width: 1, dash: [2, 4] });
+        stroke(rl, { colour, width: 1.6, dash: [10, 4] });
+        rl.forEach(reg);
+      } else {
+        stroke(gc, { colour, width: 1.6, dash: [10, 4] });
+        gc.forEach(reg);
+      }
+      endTick(m.a, colour);
+      endTick(m.b, colour);
+      const speed = state.speed;
+      const gcNm = distance(m.a, m.b);
+      const text = m.rhumb
+        ? `rhumb ${formatNm(rhumbDistance(m.a, m.b))} on ${formatHeading(rhumbHeading(m.a, m.b))}\n(great circle ${formatNm(gcNm)})`
+        : `${formatNm(gcNm)}  ${formatHeading(initialHeading(m.a, m.b))} → ${formatHeading(finalHeading(m.a, m.b))}\n${formatDuration((m.rhumb ? rhumbDistance(m.a, m.b) : gcNm) / speed.kn)} at ${speed.kn} kn`;
+      labelAlong(text, m.a, m.b, { side: 1.4, colour });
+    } else if (m.kind === 'compass') {
+      const ring = screenLines(circlePoints(m.centre, Math.max(0.1, m.radius), 128));
+      stroke(ring, { colour, width: 1.5 });
+      ring.forEach(reg);
+      const edge = destination(m.centre, m.brg ?? 90, m.radius);
+      stroke(screenLines(greatCirclePoints(m.centre, edge, step())), { colour: hot ? HILITE : PENCIL_SOFT, width: 1, dash: [3, 4] });
+      endTick(m.centre, colour);
+      regPt(m.centre);
+      labelAlong(m.range ? `${m.range}, ${formatNm(m.radius)}` : formatNm(m.radius), m.centre, edge, { colour });
+    } else if (m.kind === 'bearing') {
+      const l = screenLines(greatCirclePoints(m.from, m.to, step()));
+      stroke(l, { colour, width: 1.5, dash: [1, 0] });
+      l.forEach(reg);
+      endTick(m.from, colour);
+      labelAlong(`bearing ${formatHeading(initialHeading(m.from, m.to))}  ${formatNm(distance(m.from, m.to))}`, m.from, m.to, { colour });
+    } else if (m.kind === 'protractor') {
+      const arms = [m.a, m.b].filter(Boolean);
+      for (const p of arms) {
+        const l = screenLines(greatCirclePoints(m.vertex, p, step()));
+        stroke(l, { colour, width: 1.5 });
+        l.forEach(reg);
+      }
+      regPt(m.vertex);
+      const v = globe.project(m.vertex);
+      if (!v.front) return;
+      endTick(m.vertex, colour);
+      if (m.a && m.b) {
+        // the arc between the two arms, drawn on screen
+        const sa = globe.project(intermediate(m.vertex, m.a, Math.min(0.5, 30 / Math.max(1, distance(m.vertex, m.a)) * globe.nmAcross() / 400)));
+        const sb = globe.project(intermediate(m.vertex, m.b, Math.min(0.5, 30 / Math.max(1, distance(m.vertex, m.b)) * globe.nmAcross() / 400)));
+        let a1 = Math.atan2(sa.y - v.y, sa.x - v.x);
+        let a2 = Math.atan2(sb.y - v.y, sb.x - v.x);
+        let d = a2 - a1;
+        while (d > Math.PI) d -= 2 * Math.PI;
+        while (d < -Math.PI) d += 2 * Math.PI;
+        ctx.save();
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(v.x, v.y, 26, a1, a1 + d, d < 0);
+        ctx.stroke();
+        ctx.restore();
+        const mid = a1 + d / 2;
+        letter(`${Math.round(angleAt(m.vertex, m.a, m.b))}°`, v.x + Math.cos(mid) * 44, v.y + Math.sin(mid) * 44, { colour, size: 14 });
+      }
+    } else if (m.kind === 'pin') {
+      const s = globe.project(m.at);
+      if (!s.front) return;
+      regPt(m.at);
+      ctx.save();
+      ctx.strokeStyle = colour;
+      ctx.fillStyle = hot ? 'rgba(176, 58, 36, 0.5)' : 'rgba(120, 60, 40, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y); ctx.lineTo(s.x, s.y - 22);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y - 22); ctx.lineTo(s.x + 12, s.y - 18); ctx.lineTo(s.x, s.y - 14); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(s.x, s.y, 2, 0, Math.PI * 2); ctx.fillStyle = colour; ctx.fill();
+      ctx.restore();
+      if (m.note) letter(m.note, s.x + 16, s.y - 18, { align: 'left', colour });
+      hits.push({ kind: 'mark', id: m.id, point: [s.x + 4, s.y - 16] });
+    }
+  }
+
+  function drawCrosshair(state) {
+    const x = w / 2;
+    const y = h / 2;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(40, 30, 20, 0.9)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      ctx.moveTo(x + dx * 6, y + dy * 6);
+      ctx.lineTo(x + dx * 18, y + dy * 18);
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(40, 30, 20, 0.9)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSnap(state) {
+    if (!state.snap) return;
+    const s = globe.project(state.snap);
+    if (!s.front) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(176, 58, 36, 0.8)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    if (state.snapName) letter(state.snapName, s.x, s.y + 24, { size: 14, colour: 'rgba(120, 40, 24, 0.95)' });
+  }
+
+  return {
+    resize,
+    /** Draw everything. state: { hot, ghost, draft, crosshair, snap, snapName, speed: { kn } } */
+    draw(plot, state) {
+      if (canvas.width !== Math.round(canvas.clientWidth * dpr) || !w) resize();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      hits = [];
+      for (const m of plot.marks) drawMark(m, state);
+      drawCourse(plot, state);
+      if (state.draft) drawMark(state.draft, state, true);
+      drawSnap(state);
+      if (state.crosshair) drawCrosshair(state);
+    },
+    /** What was drawn nearest to the screen point (x, y), within `tol` pixels: waypoints first. */
+    hitTest(x, y, tol = 10) {
+      let best = null;
+      const consider = (hit, d, rank) => { if (d <= tol && (!best || rank < best.rank || (rank === best.rank && d < best.d))) best = { ...hit, d, rank }; };
+      for (const hit of hits) {
+        if (hit.point) consider(hit, Math.hypot(hit.point[0] - x, hit.point[1] - y), hit.kind === 'waypoint' ? 0 : 1);
+        else {
+          let d = Infinity;
+          for (let i = 1; i < hit.pts.length; i++) d = Math.min(d, segDist(x, y, hit.pts[i - 1], hit.pts[i]));
+          consider(hit, d, hit.kind === 'leg' ? 2 : 1);
+        }
+      }
+      if (!best) return null;
+      const { pts, point, rank, ...rest } = best;
+      return rest;
+    },
+  };
+}
+
+function segDist(x, y, a, b) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const l = dx * dx + dy * dy;
+  const t = l ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l)) : 0;
+  return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
+}
