@@ -45,7 +45,9 @@ HAS_CADDY_SITE=no
 [ -f "$CADDY_CONF" ] && grep -Eq "^[^#]*\b${DOMAIN//./\\.}\b.*\{" "$CADDY_CONF" && HAS_CADDY_SITE=yes
 
 PORTS=$(ss -tlnp 2>/dev/null | grep -E ':(80|443)\s' || true)
-if [ -n "$NGINX_CONF" ] && { echo "$PORTS" | grep -q nginx || [ "$HAS_CADDY_SITE" = no ]; }; then
+# (Matched in bash itself: "echo | grep -q" under pipefail can come out false even when
+# nginx is plainly listening, as Lego Sky's installer found on this server.)
+if [ -n "$NGINX_CONF" ] && { [[ $PORTS == *nginx* ]] || [ "$HAS_CADDY_SITE" = no ]; }; then
   SERVER=nginx
 elif [ "$HAS_CADDY_SITE" = yes ]; then
   SERVER=caddy
